@@ -1,0 +1,41 @@
+# --- Data: never in this repo (see AGENTS.md) ---
+# (leading / = only the top-level folders; src/skill_detector/bronze etc. is code and stays)
+/data/
+/landing/
+/bronze/
+/silver/
+/gold/
+*.json.gz
+*.gz
+*.parquet
+*.csv
+*.jsonl
+*.db
+*.sqlite
+*.duckdb
+*.xlsx
+runs.csv
+_COMPLETE
+
+# --- Secrets ---
+.env
+.env.*
+*.pem
+*.key
+
+# --- Python ---
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# --- Local / editor ---
+CLAUDE.local.md
+.vscode/
+.idea/
+desktop.ini
+Thumbs.db

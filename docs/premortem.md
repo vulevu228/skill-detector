@@ -1,0 +1,73 @@
+# Pre-mortem (risk register)
+
+*Imagine Skill Detector has failed. Why?* Every answer below became a check that is built in
+before the failure can happen. Written 2026-12-17, before any code. New risks are added as they
+are noticed; a milestone is done only when all its checks exist **and** were proven to fire once.
+
+Status: ⬜ open · 🟢 built and proven
+
+---
+
+## Part 1 - lessons from earlier projects
+
+| # | What happened before | Lesson | Check in Skill Detector | Status |
+|---|---|---|---|---|
+| L1 | Count Down: a "seen ids" state file grew to 1 million duplicate rows (142 MB) and the Pi ran out of memory (2026-11-17) | State files that keep growing are dangerous | Collector keeps only raw files + *yesterday's* ad-number list (replaced daily, never appended). Duplicates are removed on the PC | ⬜ |
+| L2 | Pi 4 froze: systemd memory limits were silently ignored (kernel flag missing, 2026-11-17) | A limit you have not checked is not a limit | Every service has `MemoryMax`; once, prove that going over it kills the job. Pages are written to disk at once, not collected in RAM | ⬜ |
+| L3 | AISStream connect time grew slowly; failures went from 3 % to 33 % of runs | Things get slow before they break | `runs.csv` logs seconds per run; health report warns when run time doubles vs the 7-day median | ⬜ |
+| L4 | Postgres on Istanbul time shifted whole days; Pi on Berlin time, PC on UTC+3 | Time zones break silently | All timestamps UTC; folders by UTC date; a test checks it | ⬜ |
+| L5 | Sky & Sea "Hamburg port boom" was a collector artefact | A change in how you collect makes fake trends | `collector_version` in every row; search changes logged in `docs/decisions.md` and marked on charts | ⬜ |
+| L6 | Pipeline sweep 2026-10-22: runs said OK, data was wrong | Check the data, not the exit code | Daily shape check: ad count within ±30 % of yesterday, no empty files, required fields present | ⬜ |
+| L7 | An old SD-card system could have run a second copy of all collectors | Never two collectors for one job | Lock file; collector installed on the Pi 5 only | ⬜ |
+| L8 | HTD `.git` leak (2026-11-14) | A public repo can leak | `.gitignore` + `scripts/guard_no_data.py` in pre-commit **and** CI + gitleaks + GitHub push protection | 🟢 (skeleton) |
+
+---
+
+## Part 2 - new risks per milestone
+
+### M0 - API test
+| # | Risk | Check | Status |
+|---|---|---|---|
+| R0.1 | API caps results per search -> ads silently missing | Compare the API's total count with ads received; if different, split searches (job category / state) | ⬜ |
+| R0.2 | Full ad text no longer available from the details endpoint | Test first in M0; if missing, decide another route before M1 | ⬜ |
+| R0.3 | Local LLM too slow for the daily volume | Measure ads/day and seconds per ad in M0; LLM only on data/AI/IT + sample (decided) | ⬜ |
+
+### M1 - Collector
+| # | Risk | Check | Status |
+|---|---|---|---|
+| R1.1 | Run breaks halfway -> day looks like many jobs closed | `_COMPLETE` marker written last; later steps skip days without it | ⬜ |
+| R1.2 | Full text fetched for every ad every day -> too many requests | Details only for ads not in yesterday's list | ⬜ |
+| R1.3 | HTTP 429 / format change | Back-off + retry; validate reply shape; stop the day with a clear error, never save junk | ⬜ |
+| R1.4 | SSD fills up | Measure MB/day in the first 3 days; disk-free warning in the health report | ⬜ |
+
+### M2 - Cleaning
+| # | Risk | Check | Status |
+|---|---|---|---|
+| R2.1 | Staffing agencies post the same job many times -> inflated counts | Flag agency ads; second dedupe on company + title + city | ⬜ |
+| R2.2 | One failed day makes ads look closed | Ad is "closed" only after 2 complete days missing | ⬜ |
+
+### M3 - Word list
+| # | Risk | Check | Status |
+|---|---|---|---|
+| R3.1 | False hits ("R", "Go", "Java" in "JavaScript", "SAP" inside words) | `tests/tricky_skills.txt` written **before** the code; test must pass | ⬜ |
+| R3.2 | German/English variants of one skill | One mapping table: spelling -> skill name | ⬜ |
+
+### M4 - LLM
+| # | Risk | Check | Status |
+|---|---|---|---|
+| R4.1 | LLM invents skills | Evidence check: skill kept only if supported by the ad text | ⬜ |
+| R4.2 | Broken / non-JSON output | Validate against a fixed schema; retry once; log failures | ⬜ |
+| R4.3 | Model update -> fake trend | Pin model + version; store it in every row | ⬜ |
+| R4.4 | Hand labels reflect one person's judgement | Written labelling rules; re-label 20 ads a week later and measure agreement | ⬜ |
+
+### M5 - Salaries + dashboard
+| # | Risk | Check | Status |
+|---|---|---|---|
+| R5.1 | Entgeltatlas uses job codes (KldB), ads use titles -> join fails | Check the job-code field in M0 | ⬜ |
+| R5.2 | Salary read as "per ad" | Dashboard says "median salary for this job type" | ⬜ |
+
+### M6 - Publish
+| # | Risk | Check | Status |
+|---|---|---|---|
+| R6.1 | Claims about "the German job market" | Wording always "ads on the BA job board" | ⬜ |
+| R6.2 | Aggregates small enough to identify one employer/person | Publish only groups with >= 10 ads | ⬜ |

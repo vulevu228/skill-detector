@@ -1,0 +1,16 @@
+# DRAFT for M1 - not installed yet. Install on the Pi 5 only (pre-mortem L7: never two collectors).
+[Unit]
+Description=Skill Detector - daily BA job-ad collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=emir
+WorkingDirectory=/home/emir/skill-detector
+EnvironmentFile=-/home/emir/skill-detector/.env
+ExecStart=/home/emir/skill-detector/.venv/bin/python -m skill_detector.collector
+# Pre-mortem L2: memory limit is required, and must be proven to fire once in M1.
+MemoryMax=200M
+TimeoutStartSec=2h
+Nice=10

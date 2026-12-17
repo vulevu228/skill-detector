@@ -1,0 +1,28 @@
+# Layer 1 of 3 against leaks (then GitHub push protection, then CI).
+# Install once per clone:  pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: guard-no-data
+        name: guard - no job-ad data, big files or secrets
+        entry: python scripts/guard_no_data.py
+        language: system
+        pass_filenames: true
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=1000"]
+      - id: detect-private-key
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+      - id: ruff-format

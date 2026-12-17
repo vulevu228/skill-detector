@@ -1,0 +1,23 @@
+# Cases the skill finder must get right. Written BEFORE the finder (pre-mortem R3.1).
+# Format:  MUST <skill> | <ad text>    or    MUST_NOT <skill> | <ad text>
+# The M3 test runs every line against the word-list finder; M4 reuses them for the LLM.
+
+MUST JavaScript | Erfahrung mit JavaScript und TypeScript
+MUST_NOT Java | Erfahrung mit JavaScript und TypeScript
+MUST Java | Sehr gute Kenntnisse in Java (Spring Boot)
+MUST R | Statistische Auswertungen mit R oder Python
+MUST_NOT R | Wir bieten Ihnen R&D-Projekte in einem tollen Team
+MUST Go | Backend-Entwicklung in Go (Golang)
+MUST_NOT Go | Sie haben Lust, mit uns den nächsten Schritt zu gehen? Let's go!
+MUST SAP | Erfahrung mit SAP S/4HANA, Modul FI/CO
+MUST_NOT SAP | Unser Standort liegt in der Sapporo-Bogen-Straße
+MUST Excel | Sicherer Umgang mit MS Excel (SVERWEIS, Pivot)
+MUST_NOT Excel | Wir bieten exzellente Weiterbildungsmöglichkeiten
+MUST MS Office | Gute MS-Office-Kenntnisse (Word, Outlook)
+MUST MS Office | Office-Kenntnisse setzen wir voraus
+MUST DATEV | Buchhaltung mit DATEV Unternehmen online
+MUST Power BI | Erstellung von Dashboards in Power BI
+MUST English | Verhandlungssichere Englischkenntnisse
+MUST English | Fluent English is required
+MUST ChatGPT | Sie nutzen KI-Tools wie ChatGPT im Arbeitsalltag
+MUST_NOT Driving licence | Kein Führerschein erforderlich
