@@ -4,6 +4,13 @@ One entry per milestone. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-18 - M2 bronze + silver (in progress: closing ads needs days 2-3)
+- `python -m skill_detector.process` on the Pi 5, `skill-detector-process.timer` 07:00 Berlin,
+  `MemoryMax=800M`. First real run: 168,612 open ads, 19,027 cleaned texts, 21 s, peak 537 MB.
+- Ads close after 2 missing complete days (only days their source was ok); versioned open-ads
+  file so a crash redoes the day; duplicates grouped by company + title.
+- 09:00 health report: new Skill Detector section (collector + processing).
+
 ### 2026-12-18 - M1 collector (in progress: needs 3 complete days)
 - Collector for BA (full daily list of 161,541 office ads, exact splits under the 10,000
   limit), Arbeitnow, 26 company career feeds and Adzuna summary calls (skipped until keys exist).

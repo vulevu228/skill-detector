@@ -1,6 +1,6 @@
 # Pi 5 files
 
-`skill-detector-collect.*` installed 2026-12-18 (M1). `skill-detector-process.*` are drafts until M2.
+`skill-detector-collect.*` installed 2026-12-18 (M1), `skill-detector-process.*` installed 2026-12-18 (M2).
 Code on the Pi: `~/skill-detector` (copied with `git archive`; `DEPLOYED_COMMIT` names the commit).
 
 The Pi 5 runs every daily step, so the pipeline runs without the PC.
@@ -8,7 +8,7 @@ The Pi 5 runs every daily step, so the pipeline runs without the PC.
 | Unit | When (Europe/Berlin) | Memory cap | What |
 |---|---|---|---|
 | `skill-detector-collect.service` / `.timer` | 06:00 | 200M | Collector: API calls -> raw files (M1) |
-| `skill-detector-process.service` / `.timer` | 07:00 | 500M | Bronze -> silver -> gold, word list, Postgres load (M2/M3) |
+| `skill-detector-process.service` / `.timer` | 07:00 | 800M | Bronze -> silver -> gold, word list, Postgres load (M2/M3) |
 
 Busy slots to avoid on this Pi: 03:45 side-pi backup pull, 04:25 wel-ucdp, 06:31 apt.
 Every unit has `MemoryMax` + `Nice`; after install, prove the cap is enforced

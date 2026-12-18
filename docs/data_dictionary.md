@@ -82,4 +82,39 @@ Backed up nightly to the side-pi: everything except `landing/`, `bronze/`, `silv
 
 ## Tables
 
-_Added per milestone (bronze/silver in M2, gold in M3+)._
+### Bronze (M2) - `bronze/{list,text}/date=D/part-NNN.parquet`
+
+One schema for all sources; columns a source does not have are empty.
+
+| Column (list) | Type | Meaning |
+|---|---|---|
+| `source` | str | `ba`, `arbeitnow`, `ats` |
+| `ad_id` | str | BA `referenznummer`, Arbeitnow `slug`, career pages `ats:slug:id` |
+| `day` | date | UTC day the ad was listed |
+| `title`, `company` | str | as published |
+| `city`, `plz`, `region` | str | BA: first work place; others: free-text location in `city` |
+| `lat`, `lon` | float | BA only, degrees |
+| `posted` | date | first published (BA `datumErsteVeroeffentlichung`, Arbeitnow `created_at`, career pages: published/created date) |
+| `field` | str | BA job field searched (one of the 33 office fields) |
+| `occupation`, `occupations` | str, list[str] | BA main job name + all job names |
+| `contract` | str | BA `vertragsdauer` (e.g. `UNBEFRISTET`) |
+| `pay_kind`, `pay_fixed`, `pay_from`, `pay_to` | str, float | BA pay as stated: kind (e.g. `STUNDENLOHN` = per hour), EUR |
+| `minijob`, `remote` | bool | BA marginal employment; Arbeitnow remote flag |
+| `tags` | list[str] | Arbeitnow tags |
+| `employer_hash` | str | BA employer id (hashed by BA) |
+| `url` | str | empty for BA (rebuild: `https://www.arbeitsagentur.de/jobsuche/jobdetail/<ad_id>`) |
+| `cv` | int | collector version |
+
+Text table: `source`, `ad_id`, `day`, `text` (raw), `occupation_id` (BA BERUFENET id), `homeoffice`, `partner` (BA partner portal), `cv`.
+
+### Silver (M2)
+
+| File | One row = |
+|---|---|
+| `silver/ads_open/as_of=D.parquet` | one open ad after day D: all list columns (latest values) + `first_seen`, `last_seen` (dates, UTC), `days_seen` (complete days listed), `missed` (complete days missing in a row, 0-1), `dup_group` (hash of company + title; compare only within one file), `dup_rank` (1 = the ad that counts), `dup_count` (ads in the group) |
+| `silver/ads_closed/month=YYYY-MM/D.parquet` | one ad closed when day D was processed; `last_seen` = last day listed, `closed_detected` = D |
+| `silver/texts/date=D/part.parquet` | one cleaned ad text saved on day D (HTML/Markdown removed) + `text_chars` (characters) |
+| `silver/hsj_ads.parquet` | HamburgStudentJobs history, one row per ad |
+| `silver/_state.json` | last processed day, counts, current open file |
+
+Note: on the first day (2026-12-18) every ad has `first_seen` = 2026-12-18; use `posted` for when an ad really appeared.

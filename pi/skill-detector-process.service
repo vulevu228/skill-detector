@@ -1,6 +1,7 @@
-# DRAFT for M2/M3 - not installed yet. Install on the Pi 5 only.
+# Installed on the Pi 5 on 2026-12-18 (M2). Pi 5 only.
+# Copy to /etc/systemd/system/, then: sudo systemctl daemon-reload && sudo systemctl enable --now skill-detector-process.timer
 [Unit]
-Description=Skill Detector - daily bronze/silver/gold + word list on the Pi 5
+Description=Skill Detector - daily bronze/silver (later gold + word list) on the Pi 5
 After=network-online.target postgresql.service
 
 [Service]
@@ -8,10 +9,13 @@ Type=oneshot
 User=emir
 WorkingDirectory=/home/emir/skill-detector
 EnvironmentFile=-/home/emir/skill-detector/.env
-ExecStart=/home/emir/skill-detector/.venv/bin/python -m skill_detector.process
-# Polars works on one day at a time; the cap must be proven to fire once in M2.
-MemoryMax=500M
+Environment=PYTHONUNBUFFERED=1
 Environment=POLARS_MAX_THREADS=2
+ExecStart=/home/emir/skill-detector/.venv/bin/python -m skill_detector.process
+# Cap fired once at 500M (2026-12-18, OOM kill, nothing else affected). After slimming:
+# measured peak 521-565 MB on the Pi (incl. file cache) for 168,612 open ads -> 800M = ~1.5x.
+MemoryMax=800M
+MemorySwapMax=0
 CPUQuota=100%
 TimeoutStartSec=1h
 Nice=15

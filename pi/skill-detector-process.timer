@@ -1,4 +1,4 @@
-# DRAFT for M2/M3 - not installed yet.
+# Installed on the Pi 5 on 2026-12-18 (M2).
 [Unit]
 Description=Run Skill Detector processing daily at 07:00 Berlin time (after the 06:00 collector)
 

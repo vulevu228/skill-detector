@@ -26,3 +26,6 @@ gets a line here **and** a new `COLLECTOR_VERSION`.
 | 2026-12-18 | Full list every day (not only new ads) | Needed to see when an ad closes (`last_seen`); ~21 MB/day compressed |
 | 2026-12-18 | BA ad texts: only ads without a saved text, newest first, max 12,000/day | ~6,600 new office ads/day; the first-day backlog of ~161,000 is worked off over the following weeks while old ads close |
 | 2026-12-18 | Day = UTC date of the run; `_COMPLETE` only after a full run; `--only` test runs never complete a day nor save text indexes | A half or test run must never look like a real day |
+| 2026-12-18 | Processing cap 800M (was planned 500M) | 500M fired on the first Pi run; after slimming the real peak is 521-565 MB incl. file cache for ~168,600 open ads; Pi had 3,228 MB free and the collector is done before 07:00 |
+| 2026-12-18 | Silver keeps BA `url` empty (always `.../jobsuche/jobdetail/<ad_id>`), repeated text columns as categories, duplicate key as a hash (`dup_group`) | Memory on the Pi; the hash is only compared within one day's file |
+| 2026-12-18 | Open ads in versioned files `silver/ads_open/as_of=D.parquet`, `_state.json` written last | A crash at any point redoes the day from yesterday's file; never applies a day twice |

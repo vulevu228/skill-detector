@@ -40,13 +40,13 @@ Status: ⬜ open · 🟢 built and proven
 | R1.3 | HTTP 429 / format change | Back-off + retry; validate reply shape; stop the day with a clear error, never save junk | 🟢 built: 3 retries (5/20/60 s); source error -> exit 1, its text index kept; one broken career page does not stop the others |
 | R1.4 | SSD fills up | Measure MB/day in the first 3 days; disk-free warning in the health report | ⬜ |
 | R1.5 | Raw ads have only one copy (side-pi backup keeps only `gold/` + `runs.csv`, decided 2026-12-18) -> SSD failure loses all history | Accepted; gold survives; re-check when the side-pi gets a bigger card | 🟡 accepted |
-| R1.6 | Pi 5 processing step pushes memory over the edge (Nov 2026 freezes) | `MemoryMax=500M` + `POLARS_MAX_THREADS=2`; one day per run; prove `memory.peak` stays under the cap | ⬜ |
+| R1.6 | Pi 5 processing step pushes memory over the edge (Nov 2026 freezes) | `MemoryMax` + `POLARS_MAX_THREADS=2`; one day per run; prove `memory.peak` stays under the cap | 🟢 2026-12-18: 500M cap fired (OOM kill, nothing else hit); slimmed (direct reads, categories, hashed dup key); real peak 537 MB -> cap 800M |
 
 ### M2 - Cleaning
 | # | Risk | Check | Status |
 |---|---|---|---|
-| R2.1 | Staffing agencies post the same job many times -> inflated counts | Flag agency ads; second dedupe on company + title + city | ⬜ |
-| R2.2 | One failed day makes ads look closed | Ad is "closed" only after 2 complete days missing | ⬜ |
+| R2.1 | Staffing agencies post the same job many times -> inflated counts | Flag agency ads; second dedupe on company + title + city | 🟡 built: `dup_group` (company + title, gender tags removed) + `dup_rank`/`dup_count`; 34,066 of 168,710 ads are in groups > 1 (2026-12-18). City not in the key yet: decide in M3 whether one ad x 200 cities counts once |
+| R2.2 | One failed day makes ads look closed | Ad is "closed" only after 2 complete days missing | 🟢 built + tested (also: a failed source's ads are never counted as missing; incomplete days skipped). Real proof needs days 2-3 (2026-12-19/20) |
 
 ### M3 - Word list
 | # | Risk | Check | Status |
