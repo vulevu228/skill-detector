@@ -49,3 +49,10 @@ def test_ad_dump_pasted_into_code_is_blocked():
     dump = b'{"refnr": "x"}\n' * (MAX_AD_MARKERS + 1)
     assert blocked("src/skill_detector/oops.py", head=dump)
     assert not blocked("src/skill_detector/ok.py", head=b'{"refnr": "x"}\n' * 3)
+
+
+def test_v6_api_ad_dump_is_blocked():
+    # the v6 API names the ad number "referenznummer"; M1 found the guard only knew "refnr"
+    dump = b'{"referenznummer": "x"}\n' * (MAX_AD_MARKERS + 1)
+    assert blocked("src/skill_detector/oops.py", head=dump)
+    assert not blocked("src/skill_detector/ok.py", head=b'{"referenznummer": "x"}\n' * 3)

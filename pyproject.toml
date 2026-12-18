@@ -1,12 +1,12 @@
 [project]
 name = "skill-detector"
-version = "0.0.1"
-description = "Daily history of German office-job ads (BA Jobsuche API) and the skills they ask for"
+version = "0.1.0"
+description = "Daily history of German office-job ads (BA Jobsuche + more sources) and the skills they ask for"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-# Runtime dependencies arrive with the milestones that need them (M1: httpx, M2: polars + tzdata).
-dependencies = []
+# Runtime dependencies arrive with the milestones that need them (M2: polars).
+dependencies = ["requests>=2.31"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "pre-commit>=3.7"]

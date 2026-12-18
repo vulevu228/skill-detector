@@ -40,8 +40,9 @@ DATA_DIRS = {"data", "landing", "bronze", "silver", "gold"}
 FIXTURE_DIR = PurePosixPath("tests/fixtures")
 MAX_BYTES = 1_000_000  # 1 MB: no source or doc file in this repo should be bigger
 MAX_FIXTURE_BYTES = 50_000  # 50 KB: fixtures are small, invented examples
-# A real BA job-ad record carries "refnr" (the ad number). Many of them in one file = a data dump.
-AD_MARKER = b'"refnr"'
+# A real BA job-ad record carries its ad number: "refnr" (old API) or "referenznummer" (v6 API,
+# found in M1 - the guard missed it before). Many of them in one file = a data dump.
+AD_MARKERS = (b'"refnr"', b'"referenznummer"')
 MAX_AD_MARKERS = 20
 # Built from pieces so this file does not contain the marker text itself (it would block itself).
 _KEY = b" PRIVATE" + b" KEY"
@@ -67,7 +68,7 @@ def check_file(rel: PurePosixPath, size: int, head: bytes) -> list[str]:
         reasons.append(f"too big ({size:,} bytes > {MAX_BYTES:,})")
     elif in_fixtures and size > MAX_FIXTURE_BYTES:
         reasons.append(f"fixture too big ({size:,} bytes > {MAX_FIXTURE_BYTES:,})")
-    if head.count(AD_MARKER) > MAX_AD_MARKERS:
+    if max(head.count(m) for m in AD_MARKERS) > MAX_AD_MARKERS:
         reasons.append(f"looks like a job-ad dump (> {MAX_AD_MARKERS} 'refnr' records)")
     if any(m in head for m in SECRET_MARKERS):
         reasons.append("private key")
