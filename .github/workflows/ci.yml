@@ -24,10 +24,12 @@ jobs:
           python-version: "3.13"
       - name: Leak guard (same rules as pre-commit)
         run: python scripts/guard_no_data.py --all
-      - name: Secret scan (gitleaks)
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # gitleaks CLI over the WHOLE history on every run. (gitleaks-action@v2 only scans the
+      # pushed range: it crashed on the repo's first push and scanned 0 commits on tag pushes.)
+      - name: Secret scan (gitleaks, whole history)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 \
+            git /repo --redact --verbose --exit-code 1
 
   test:
     name: Lint + tests
