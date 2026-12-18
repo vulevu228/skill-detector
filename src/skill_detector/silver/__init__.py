@@ -1,1 +1,1 @@
-"""PC side (M2): duplicates removed, first_seen / last_seen per ad."""
+"""Pi 5 side (M2): one row per ad, first_seen / last_seen, closed ads, clean texts (`build.py`)."""

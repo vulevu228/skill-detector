@@ -5,8 +5,7 @@ description = "Daily history of German office-job ads (BA Jobsuche + more source
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-# Runtime dependencies arrive with the milestones that need them (M2: polars).
-dependencies = ["requests>=2.31"]
+dependencies = ["requests>=2.31", "polars>=1.20"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "pre-commit>=3.7"]

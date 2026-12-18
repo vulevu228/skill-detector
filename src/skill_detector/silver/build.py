@@ -1,0 +1,200 @@
+"""Silver: one row per ad with first/last day seen; ads close after 2 missing complete days.
+
+silver/ads_open/as_of=D.parquet               every ad still open after day D (latest attributes);
+                                              _state.json names the current file, last 3 kept
+silver/ads_closed/month=YYYY-MM/D.parquet     ads closed when day D was processed
+silver/texts/date=D/part.parquet              cleaned ad texts saved on day D
+silver/_state.json                            last processed day + counts
+
+Rules (docs/milestones.md M2):
+- key = (source, ad_id); attributes always from the newest day the ad was listed
+- an ad missing from a complete day counts as "missed" only if its SOURCE was ok/warn that
+  day (a failed source says nothing about its ads); 2 misses in a row -> closed
+- closed ads keep last_seen = the last day they were listed
+- dup_key = normalised company + title; dup_rank 1 = the ad that counts for skills
+  (BA first, then career pages, then Arbeitnow; within a source the oldest)
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import os
+import re
+from datetime import date
+from pathlib import Path
+
+import polars as pl
+
+CLOSE_AFTER_MISSES = 2
+SOURCE_RANK = {"ba": 1, "ats": 2, "arbeitnow": 3}
+
+_TAG = re.compile(r"<[^>]+>")
+_BLOCK = re.compile(r"<(p|div|br|li|ul|ol|h\d|tr)\b[^>]*>", re.I)  # opening tags = new line
+_SPACES = re.compile(r"[ \t\u00a0]+")
+_LINES = re.compile(r"\n\s*\n+")
+_MD = re.compile(r"(\*\*|__|^#+\s*)", re.M)
+
+
+def clean_text(raw: str | None) -> str | None:
+    """HTML / Markdown-ish ad text -> plain text with line breaks kept."""
+    if not raw:
+        return None
+    t = html.unescape(html.unescape(raw))  # Greenhouse escapes twice
+    t = _BLOCK.sub("\n", t)
+    t = _TAG.sub(" ", t)
+    t = _MD.sub("", t)
+    t = _SPACES.sub(" ", t)
+    t = "\n".join(line.strip() for line in t.splitlines())
+    t = _LINES.sub("\n\n", t).strip()
+    return t or None
+
+
+def _norm(col: str) -> pl.Expr:
+    """Lower case, gender tags like (m/w/d) and punctuation removed, spaces squeezed."""
+    return (
+        pl.col(col)
+        .fill_null("")
+        .str.to_lowercase()
+        .str.replace_all(r"\((m|w|d|f|x|div|gn|all genders?)[^)]*\)", "")
+        .str.replace_all(r"[^\p{L}\p{N} ]", " ")
+        .str.replace_all(r"\s+", " ")
+        .str.strip_chars()
+    )
+
+
+def _atomic_parquet(df: pl.DataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    df.write_parquet(tmp)
+    os.replace(tmp, path)
+
+
+def load_state(root: Path) -> dict:
+    p = root / "silver" / "_state.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def _save_state(root: Path, state: dict) -> None:
+    p = root / "silver" / "_state.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
+    """Apply one processed bronze day to silver. Days must come in order (checked)."""
+    state = load_state(root)
+    if state.get("last_day") and date.fromisoformat(state["last_day"]) >= day:
+        raise ValueError(f"silver already has {state['last_day']}; refusing to apply {day} again")
+
+    today = (
+        pl.scan_parquet(root / "bronze" / "list" / f"date={day.isoformat()}" / "*.parquet")
+        .unique(subset=["source", "ad_id"], keep="first")
+        .collect()
+    )
+    prev_name = state.get("open_file")
+    prev = pl.read_parquet(root / "silver" / prev_name) if prev_name else None
+    open_name = f"ads_open/as_of={day.isoformat()}.parquet"
+    open_path = root / "silver" / open_name
+
+    attrs = [c for c in today.columns if c not in ("source", "ad_id", "day")]
+    seen_today = today.select(
+        "source",
+        "ad_id",
+        *attrs,
+        pl.lit(day).alias("last_seen"),
+    )
+    if prev is None:
+        merged = seen_today.with_columns(
+            pl.lit(day).alias("first_seen"),
+            pl.lit(1, pl.Int32).alias("days_seen"),
+            pl.lit(0, pl.Int32).alias("missed"),
+        )
+        closed = merged.clear()
+    else:
+        book = prev.select("source", "ad_id", "first_seen", "days_seen", "missed", "last_seen")
+        listed = seen_today.join(
+            book.drop("last_seen", "missed"), on=["source", "ad_id"], how="left"
+        ).with_columns(
+            pl.col("first_seen").fill_null(pl.lit(day)),
+            (pl.col("days_seen").fill_null(0) + 1).cast(pl.Int32),
+            pl.lit(0, pl.Int32).alias("missed"),
+        )
+        gone = prev.join(today.select("source", "ad_id"), on=["source", "ad_id"], how="anti")
+        gone = gone.with_columns(
+            pl.when(pl.col("source").is_in(list(ok_sources)))
+            .then(pl.col("missed") + 1)
+            .otherwise(pl.col("missed"))
+            .cast(pl.Int32)
+            .alias("missed")
+        )
+        closed = gone.filter(pl.col("missed") >= CLOSE_AFTER_MISSES)
+        still = gone.filter(pl.col("missed") < CLOSE_AFTER_MISSES)
+        merged = pl.concat([listed, still.select(listed.columns)], how="vertical_relaxed")
+
+    # duplicates across and within sources (same company + title)
+    merged = (
+        merged.with_columns(
+            (_norm("company") + pl.lit("|") + _norm("title")).alias("dup_key"),
+            pl.col("source").replace_strict(SOURCE_RANK, default=9).alias("_rank"),
+        )
+        .with_columns(
+            pl.struct("_rank", "first_seen", "ad_id")
+            .rank("ordinal")
+            .over("dup_key")
+            .cast(pl.Int32)
+            .alias("dup_rank"),
+            pl.len().over("dup_key").cast(pl.Int32).alias("dup_count"),
+        )
+        .drop("_rank")
+    )
+
+    _atomic_parquet(merged, open_path)
+    if closed.height:
+        closed = closed.with_columns(pl.lit(day).alias("closed_detected"))
+        _atomic_parquet(
+            closed,
+            root / "silver" / "ads_closed" / f"month={day:%Y-%m}" / f"{day.isoformat()}.parquet",
+        )
+
+    # cleaned texts of this day
+    text_glob = root / "bronze" / "text" / f"date={day.isoformat()}" / "*.parquet"
+    texts = (
+        pl.scan_parquet(text_glob).collect()
+        if any(text_glob.parent.glob("*.parquet"))
+        else pl.DataFrame()
+    )
+    n_texts = 0
+    if texts.height:
+        texts = (
+            texts.with_columns(
+                pl.col("text").map_elements(clean_text, return_dtype=pl.String).alias("text"),
+            )
+            .filter(pl.col("text").is_not_null())
+            .unique(subset=["source", "ad_id"], keep="first")
+        )
+        texts = texts.with_columns(pl.col("text").str.len_chars().alias("text_chars"))
+        _atomic_parquet(
+            texts, root / "silver" / "texts" / f"date={day.isoformat()}" / "part.parquet"
+        )
+        n_texts = texts.height
+
+    result = {
+        "last_day": day.isoformat(),
+        "open_ads": merged.height,
+        "listed_today": today.height,
+        "new_today": int((merged["first_seen"] == day).sum()),
+        "closed_today": closed.height,
+        "closed_total": int(state.get("closed_total", 0)) + closed.height,
+        "texts_today": n_texts,
+        "ok_sources": sorted(ok_sources),
+        "open_file": open_name,
+    }
+    # written LAST: until then the state still names yesterday's open file, so a crash
+    # anywhere above just redoes this day from the same starting point
+    _save_state(root, result)
+    for old in sorted((root / "silver" / "ads_open").glob("as_of=*.parquet"))[:-3]:
+        old.unlink()
+    return result

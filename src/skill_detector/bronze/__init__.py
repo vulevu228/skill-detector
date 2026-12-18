@@ -1,1 +1,1 @@
-"""PC side (M2): raw files -> typed Parquet, one row per ad per day."""
+"""Pi 5 side (M2): raw landing files -> typed Parquet (`build.py`)."""
