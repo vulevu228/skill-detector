@@ -101,9 +101,11 @@ def run(
     manifest["finished_utc"] = _now()
     # a partial (--only) run is for testing: it never counts as a complete day
     d.finish(manifest, complete=not only)
-    # indexes only after the day's files are final: a crash before this re-fetches, never loses
-    for name, ids in new_indexes.items():
-        TextIndex(root, name).save(ids)
+    # indexes only after the day's files are final: a crash before this re-fetches, never loses.
+    # A partial day is deleted by the next real run, so its texts must not count as saved.
+    if not only:
+        for name, ids in new_indexes.items():
+            TextIndex(root, name).save(ids)
     return 1 if failed else 0
 
 

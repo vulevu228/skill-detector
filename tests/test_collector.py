@@ -215,3 +215,10 @@ def test_sudden_drop_is_a_warning(tmp_path, monkeypatch):
     run.run(tmp_path, DAY, get=object(), sleep=no_sleep)
     rows = list(csv.DictReader((tmp_path / "runs.csv").open(encoding="utf-8")))
     assert rows[-1]["status"] == "warn" and "half" in rows[-1]["note"]
+
+
+def test_partial_run_does_not_save_text_index(tmp_path, monkeypatch):
+    # the next real run deletes the partial day folder, so its texts would be lost for good
+    fake_sources(monkeypatch, {"ba": "ok"})
+    run.run(tmp_path, DAY, only=["ba"], get=object(), sleep=no_sleep)
+    assert TextIndex(tmp_path, "ba").load() == set()
