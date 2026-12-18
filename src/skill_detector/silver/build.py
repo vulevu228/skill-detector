@@ -11,7 +11,7 @@ Rules (docs/milestones.md M2):
 - an ad missing from a complete day counts as "missed" only if its SOURCE was ok/warn that
   day (a failed source says nothing about its ads); 2 misses in a row -> closed
 - closed ads keep last_seen = the last day they were listed
-- dup_key = normalised company + title; dup_rank 1 = the ad that counts for skills
+- dup_group = hash of normalised company + title; dup_rank 1 = the ad that counts for skills
   (BA first, then career pages, then Arbeitnow; within a source the oldest)
 """
 
@@ -27,6 +27,7 @@ from pathlib import Path
 import polars as pl
 
 CLOSE_AFTER_MISSES = 2
+CATEGORY_COLS = ["source", "city", "plz", "region", "field", "occupation", "contract", "pay_kind"]
 SOURCE_RANK = {"ba": 1, "ats": 2, "arbeitnow": 3}
 
 _TAG = re.compile(r"<[^>]+>")
@@ -89,10 +90,12 @@ def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
     if state.get("last_day") and date.fromisoformat(state["last_day"]) >= day:
         raise ValueError(f"silver already has {state['last_day']}; refusing to apply {day} again")
 
-    today = (
-        pl.scan_parquet(root / "bronze" / "list" / f"date={day.isoformat()}" / "*.parquet")
-        .unique(subset=["source", "ad_id"], keep="first")
-        .collect()
+    # read_parquet on the part files, not scan + unique: on 168,710 rows that was 606 MB vs
+    # 213 MB (measured 2026-12-18; the Pi's cap is 500 MB)
+    parts = sorted((root / "bronze" / "list" / f"date={day.isoformat()}").glob("*.parquet"))
+    today = pl.concat([pl.read_parquet(f) for f in parts], rechunk=False)
+    today = today.filter(pl.struct("source", "ad_id").is_first_distinct()).with_columns(
+        pl.col(CATEGORY_COLS).cast(pl.Categorical)  # repeated values stored once: less memory
     )
     prev_name = state.get("open_file")
     prev = pl.read_parquet(root / "silver" / prev_name) if prev_name else None
@@ -106,6 +109,8 @@ def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
         *attrs,
         pl.lit(day).alias("last_seen"),
     )
+    keys_today = today.select("source", "ad_id")
+    del today
     if prev is None:
         merged = seen_today.with_columns(
             pl.lit(day).alias("first_seen"),
@@ -122,7 +127,8 @@ def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
             (pl.col("days_seen").fill_null(0) + 1).cast(pl.Int32),
             pl.lit(0, pl.Int32).alias("missed"),
         )
-        gone = prev.join(today.select("source", "ad_id"), on=["source", "ad_id"], how="anti")
+        gone = prev.join(keys_today, on=["source", "ad_id"], how="anti")
+        del prev, book, seen_today
         gone = gone.with_columns(
             pl.when(pl.col("source").is_in(list(ok_sources)))
             .then(pl.col("missed") + 1)
@@ -134,21 +140,29 @@ def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
         still = gone.filter(pl.col("missed") < CLOSE_AFTER_MISSES)
         merged = pl.concat([listed, still.select(listed.columns)], how="vertical_relaxed")
 
-    # duplicates across and within sources (same company + title)
+    # duplicates across and within sources (same company + title). dup_group is a hash of the
+    # normalised company + title: compare it only within one file (hashes may change between
+    # Polars versions; it is recomputed every day). The order key is ONE number (source rank,
+    # then first_seen; ties keep row order): no full-table sort, no struct rank - both cost too
+    # much memory on the Pi (measured 2026-12-18).
     merged = (
-        merged.with_columns(
-            (_norm("company") + pl.lit("|") + _norm("title")).alias("dup_key"),
-            pl.col("source").replace_strict(SOURCE_RANK, default=9).alias("_rank"),
+        merged.drop("dup_group", "dup_rank", "dup_count", strict=False)
+        .with_columns(
+            pl.struct(_norm("company"), _norm("title")).hash().alias("dup_group"),
+            (
+                pl.col("source")
+                .cast(pl.String)
+                .replace_strict(SOURCE_RANK, default=9)
+                .cast(pl.Int64)
+                * 100_000
+                + pl.col("first_seen").cast(pl.Int32)  # days since 1970
+            ).alias("_order"),
         )
         .with_columns(
-            pl.struct("_rank", "first_seen", "ad_id")
-            .rank("ordinal")
-            .over("dup_key")
-            .cast(pl.Int32)
-            .alias("dup_rank"),
-            pl.len().over("dup_key").cast(pl.Int32).alias("dup_count"),
+            pl.col("_order").rank("ordinal").over("dup_group").cast(pl.Int32).alias("dup_rank"),
+            pl.len().over("dup_group").cast(pl.Int32).alias("dup_count"),
         )
-        .drop("_rank")
+        .drop("_order")
     )
 
     _atomic_parquet(merged, open_path)
@@ -160,12 +174,8 @@ def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
         )
 
     # cleaned texts of this day
-    text_glob = root / "bronze" / "text" / f"date={day.isoformat()}" / "*.parquet"
-    texts = (
-        pl.scan_parquet(text_glob).collect()
-        if any(text_glob.parent.glob("*.parquet"))
-        else pl.DataFrame()
-    )
+    tparts = sorted((root / "bronze" / "text" / f"date={day.isoformat()}").glob("*.parquet"))
+    texts = pl.concat([pl.read_parquet(f) for f in tparts]) if tparts else pl.DataFrame()
     n_texts = 0
     if texts.height:
         texts = (
@@ -184,7 +194,7 @@ def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
     result = {
         "last_day": day.isoformat(),
         "open_ads": merged.height,
-        "listed_today": today.height,
+        "listed_today": keys_today.height,
         "new_today": int((merged["first_seen"] == day).sum()),
         "closed_today": closed.height,
         "closed_total": int(state.get("closed_total", 0)) + closed.height,

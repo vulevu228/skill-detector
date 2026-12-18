@@ -109,7 +109,7 @@ def ba_list(r: dict, day: date) -> dict:
         "pay_to": _num(r.get("gehaltsspanneBis")),
         "minijob": r.get("istGeringfuegigeBeschaeftigung"),
         "employer_hash": r.get("arbeitgeberKundennummerHash"),
-        "url": f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{r.get('referenznummer')}",
+        "url": None,  # always .../jobsuche/jobdetail/<ad_id>: rebuilt in gold, saves memory
         "cv": r.get("_cv"),
     }
 
@@ -223,6 +223,8 @@ def _rows(path: Path) -> Iterator[dict]:
 def build_day(root: Path, day: date) -> dict[str, int]:
     """(Re)build bronze for one landing day. Returns rows written per table."""
     landing = root / "landing" / f"date={day.isoformat()}"
+    if not (landing / "_COMPLETE").exists():
+        raise FileNotFoundError(f"{landing} is missing or not complete - nothing to build")
     counts = {"list": 0, "text": 0}
     out_dirs = {t: root / "bronze" / t / f"date={day.isoformat()}" for t in counts}
     tmp_dirs = {t: d.with_name(d.name + ".tmp") for t, d in out_dirs.items()}
