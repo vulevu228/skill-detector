@@ -22,8 +22,12 @@ pre-commit run --all-files         # all local hooks
 - Never change how the collector searches (search terms, splits, filters) without bumping
   `COLLECTOR_VERSION` in `src/skill_detector/__init__.py` and adding a line to
   `docs/decisions.md`. A silent change creates fake trends.
-- Never run heavy work (joins over many days, LLM runs) on the Raspberry Pi. The Pi only
-  collects; the PC processes.
+- Never run the LLM on the Raspberry Pi, and never run anything on the Pi without a systemd
+  `MemoryMax` + `Nice` (ad-hoc `ssh pi python ...` runs outside any limit - don't parse data
+  files that way). The Pi 5 runs collect + bronze/silver/gold + word list in small daily
+  batches; the PC runs only the LLM sample and development.
+- Never put raw ad files (`landing/`, `bronze/`, `silver/`) into the side-pi backup; only
+  `gold/` + `runs.csv` are backed up.
 - Never invent skills: the LLM skill finder keeps a skill only if it is supported by the ad text.
 
 ## Always
@@ -39,7 +43,7 @@ pre-commit run --all-files         # all local hooks
 ## Layout
 
 - `src/skill_detector/collector/` - Pi side: API calls, raw files, `runs.csv`
-- `src/skill_detector/{bronze,silver,gold}/` - PC side, Polars + Parquet
+- `src/skill_detector/{bronze,silver,gold}/` - Pi 5 side (daily 07:00), Polars + Parquet
 - `src/skill_detector/skills/` - word-list finder (v1) and LLM finder (v2)
 - `tests/` - pytest; `tests/tricky_skills.txt` lists matches that must / must not happen
 - `pi/` - systemd unit drafts (memory limit is required on every service)

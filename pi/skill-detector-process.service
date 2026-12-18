@@ -1,0 +1,17 @@
+# DRAFT for M2/M3 - not installed yet. Install on the Pi 5 only.
+[Unit]
+Description=Skill Detector - daily bronze/silver/gold + word list on the Pi 5
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=emir
+WorkingDirectory=/home/emir/skill-detector
+EnvironmentFile=-/home/emir/skill-detector/.env
+ExecStart=/home/emir/skill-detector/.venv/bin/python -m skill_detector.process
+# Polars works on one day at a time; the cap must be proven to fire once in M2.
+MemoryMax=500M
+Environment=POLARS_MAX_THREADS=2
+CPUQuota=100%
+TimeoutStartSec=1h
+Nice=15

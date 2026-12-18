@@ -39,6 +39,8 @@ Status: ⬜ open · 🟢 built and proven
 | R1.2 | Full text fetched for every ad every day -> too many requests | Details only for ads not in yesterday's list | ⬜ |
 | R1.3 | HTTP 429 / format change | Back-off + retry; validate reply shape; stop the day with a clear error, never save junk | ⬜ |
 | R1.4 | SSD fills up | Measure MB/day in the first 3 days; disk-free warning in the health report | ⬜ |
+| R1.5 | Raw ads have only one copy (side-pi backup keeps only `gold/` + `runs.csv`, decided 2026-12-18) -> SSD failure loses all history | Accepted; gold survives; re-check when the side-pi gets a bigger card | 🟡 accepted |
+| R1.6 | Pi 5 processing step pushes memory over the edge (Nov 2026 freezes) | `MemoryMax=500M` + `POLARS_MAX_THREADS=2`; one day per run; prove `memory.peak` stays under the cap | ⬜ |
 
 ### M2 - Cleaning
 | # | Risk | Check | Status |

@@ -17,19 +17,24 @@ normal office jobs?*
 ## Pipeline
 
 ```
-BA Jobsuche API ──(daily, 06:00 Berlin)──► Raspberry Pi 5: collector
-                                             raw JSON.gz on the Pi's SSD (private)
-                                                     │ nightly copy
-                                                     ▼
-                                           PC: Polars bronze → silver → gold (Parquet)
-                                               skill finder v1: word list (all ads)
-                                               skill finder v2: local LLM (data/AI/IT ads + sample)
-                                                     │
-                                                     ▼
-                                           Postgres views → dashboard
+BA Jobsuche, Arbeitnow, company career pages, Adzuna (summary only)
+        │ daily 06:00 Berlin
+        ▼
+Raspberry Pi 5 (runs 24/7)
+  collector     → raw JSON.gz on the Pi's SSD (private)
+  07:00 process → Polars bronze → silver → gold (Parquet)
+                  skill finder v1: word list (all ads)
+                  Postgres views → dashboard
+        │ PC pulls ad texts when it is on
+        ▼
+PC (optional, catches up after days off)
+  skill finder v2: local LLM on a small daily sample (~50 ads) + 100 hand-labelled ads
+  results copied back to the Pi
 ```
 
-The Pi only does light web requests; every heavy step runs on the PC.
+The Pi 5 runs every daily step, so the pipeline does not depend on the PC being on. Only the
+local LLM runs on the PC: it needs ~2.6 GB of memory (too much next to the Pi's other services)
+and only reads saved ad texts, so missed days are caught up later.
 
 ---
 
@@ -37,8 +42,8 @@ The Pi only does light web requests; every heavy step runs on the PC.
 
 | # | What | Status |
 |---|---|---|
-| M0 | Live test of the API: volumes, fields, limits | ⏳ next |
-| M1 | Daily collector on the Pi 5 | — |
+| M0 | Live test of the API: volumes, fields, limits | ✅ 2026-12-18 |
+| M1 | Daily collector on the Pi 5 | ⏳ next |
 | M2 | Bronze/silver: duplicates removed, `first_seen` / `last_seen` per ad | — |
 | M3 | Skill finder v1 (word list) + gold tables | — |
 | M4 | Skill finder v2 (local LLM) + measured comparison on hand-labelled ads | — |

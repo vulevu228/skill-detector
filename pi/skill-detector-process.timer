@@ -1,0 +1,11 @@
+# DRAFT for M2/M3 - not installed yet.
+[Unit]
+Description=Run Skill Detector processing daily at 07:00 Berlin time (after the 06:00 collector)
+
+[Timer]
+OnCalendar=*-*-* 07:00:00 Europe/Berlin
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
