@@ -51,7 +51,7 @@ Technisches Zeichnen, Konstruktion und Modellbau; Bauplanung und -überwachung, 
 |---|---|---|
 | Arbeitnow (`https://www.arbeitnow.com/api/job-board-api`, no key) | 4,618 ads, 300 per page, follow `links.next`; 65 s with 1.5 s pause; full text median 6,782 chars; fields `slug`, `company_name`, `title`, `description`, `tags`, `job_types`, `location`, `remote`, `url`, `created_at` | 2026-12-18 |
 | Company career pages (26 feeds from HamburgStudentJobs: 10 Greenhouse, 9 Personio, 4 Ashby, 2 SmartRecruiters, 1 Lever) | 2,413 ads, ~585 in Germany (rough location match); full text median 6,910 chars; 0 failures. SmartRecruiters needs 1 extra call per ad for text. 8 Workday feeds not tested (block GitHub IPs; Pi only) | 2026-12-18 |
-| Adzuna summary calls (histogram / history) | **Not tested**: app id + key exist only as GitHub secrets of HamburgStudentJobs | open |
+| Adzuna summary calls (histogram / history) | **Keys in place, not tested yet**: app id + key in the Pi 5 `.env` since 2026-12-18 (same account as the HamburgStudentJobs GitHub secrets; free plan 250 calls/day, 2,500/month, shared). First run with keys 2026-12-19 06:00 Berlin | open |
 | HamburgStudentJobs history (`docs/data/jobs.json` git history) | 105 commits on 74 days, 2026-09-27 -> 2026-12-09 (local clone); 9,907 distinct ads, 3,419 with `skills` filled; board 711-4,423 ads; no ad text. Hamburg + student level only | 2026-12-18 |
 
 ## Landing files (M1, on the Pi 5 SSD `/mnt/ssd/skilldetector/`)
@@ -66,7 +66,7 @@ All dates are UTC. One folder per collector run day: `landing/date=YYYY-MM-DD/`.
 | `arbeitnow/details.jsonl.gz` | one full Arbeitnow ad (with `description`) | new slugs only | |
 | `ats/list.jsonl.gz` | one career-page posting: `_id` (`ats:slug:id`), `_company`, title, location, date, url | every day | |
 | `ats/details.jsonl.gz` | the full raw posting (with text) | new `_id`s only | Personio XML converted to a dict |
-| `adzuna/categories.jsonl.gz` | one Adzuna category: `count` (ads in Germany), `mean_salary_eur` | daily, when keys exist | cross-check only |
+| `adzuna/categories.jsonl.gz` | one Adzuna category: `count` (ads in Germany), `mean_salary_eur` | daily (keys set on the Pi since 2026-12-18) | cross-check only |
 | `manifest.json` | the run: per source `status`, `items`, `expected`, notes; BA per search part `expected` vs `received` | end of run | |
 | `_COMPLETE` | empty marker | last, only after a full (not `--only`) run | later steps skip days without it |
 

@@ -21,6 +21,9 @@ One entry per milestone. Newest first.
 - side-pi backup excludes `skilldetector/landing`, `bronze`, `silver`.
 - HamburgStudentJobs history imported: 10,343 ads from 83 days (2026-09-27 -> 2026-12-18).
 - Leak guard now also catches v6 API dumps (`"referenznummer"`).
+- Adzuna keys added 2026-12-18 13:47 +03 in the Pi 5 `.env` (read by both services). Same free
+  account as HamburgStudentJobs: 250 calls/day, 2,500/month shared (HSJ ~13/day, this ~31/day).
+  First run with keys: 2026-12-19 06:00 Berlin - not yet checked.
 
 ### 2026-12-18 - M0 API test
 - BA Jobsuche measured: 161,535 office-job ads (33 job fields), ~6,600 new/day, 10,000 results
