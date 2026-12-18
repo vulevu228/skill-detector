@@ -54,6 +54,32 @@ Technisches Zeichnen, Konstruktion und Modellbau; Bauplanung und -überwachung, 
 | Adzuna summary calls (histogram / history) | **Not tested**: app id + key exist only as GitHub secrets of HamburgStudentJobs | open |
 | HamburgStudentJobs history (`docs/data/jobs.json` git history) | 105 commits on 74 days, 2026-09-27 -> 2026-12-09 (local clone); 9,907 distinct ads, 3,419 with `skills` filled; board 711-4,423 ads; no ad text. Hamburg + student level only | 2026-12-18 |
 
+## Landing files (M1, on the Pi 5 SSD `/mnt/ssd/skilldetector/`)
+
+All dates are UTC. One folder per collector run day: `landing/date=YYYY-MM-DD/`.
+
+| File | One row = | Written | Notes |
+|---|---|---|---|
+| `ba/list.jsonl.gz` | one live BA office ad (raw `/v6/jobs` item) + `_field` (job field searched) + `_cv` (collector version) | every day, full list | an ad listed under two fields is kept once (first field) |
+| `ba/details.jsonl.gz` | one BA ad text (raw `/v4/jobdetails`) + `referenznummer` + `_cv` | only ads without a saved text, newest first, max 12,000/day | |
+| `arbeitnow/list.jsonl.gz` | one Arbeitnow ad without `description` + `_cv` | every day, full list | key `slug` |
+| `arbeitnow/details.jsonl.gz` | one full Arbeitnow ad (with `description`) | new slugs only | |
+| `ats/list.jsonl.gz` | one career-page posting: `_id` (`ats:slug:id`), `_company`, title, location, date, url | every day | |
+| `ats/details.jsonl.gz` | the full raw posting (with text) | new `_id`s only | Personio XML converted to a dict |
+| `adzuna/categories.jsonl.gz` | one Adzuna category: `count` (ads in Germany), `mean_salary_eur` | daily, when keys exist | cross-check only |
+| `manifest.json` | the run: per source `status`, `items`, `expected`, notes; BA per search part `expected` vs `received` | end of run | |
+| `_COMPLETE` | empty marker | last, only after a full (not `--only`) run | later steps skip days without it |
+
+Other files:
+
+| File | Meaning |
+|---|---|
+| `runs.csv` | one row per run and source: `run_id, day, source, started_utc, finished_utc, status (ok/warn/error/skipped), items, expected, new_texts, pending_texts (BA ads still without text), errors, collector_version, note` |
+| `state/<source>_text_ids.txt.gz` | ids whose ad text is saved; rewritten daily, cut to ads still listed |
+| `hsj_history/hsj_ads.jsonl.gz` | one-time import: one HamburgStudentJobs ad per row with its latest attributes + `first_day`, `last_day`, `days_seen` (UTC commit dates of `docs/data/jobs.json`) |
+
+Backed up nightly to the side-pi: everything except `landing/`, `bronze/`, `silver/`.
+
 ## Tables
 
-_Added per milestone (bronze in M1/M2, silver in M2, gold in M3+)._
+_Added per milestone (bronze/silver in M2, gold in M3+)._

@@ -1,6 +1,7 @@
-# DRAFT for M1 - not installed yet. Install on the Pi 5 only (pre-mortem L7: never two collectors).
+# Installed on the Pi 5 on 2026-12-18 (M1). Pi 5 only (pre-mortem L7: never two collectors).
+# Copy to /etc/systemd/system/, then: sudo systemctl daemon-reload && sudo systemctl enable --now skill-detector-collect.timer
 [Unit]
-Description=Skill Detector - daily BA job-ad collector
+Description=Skill Detector - daily job-ad collector (BA, Arbeitnow, career pages, Adzuna)
 After=network-online.target
 Wants=network-online.target
 
@@ -9,8 +10,12 @@ Type=oneshot
 User=emir
 WorkingDirectory=/home/emir/skill-detector
 EnvironmentFile=-/home/emir/skill-detector/.env
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/home/emir/skill-detector/.venv/bin/python -m skill_detector.collector
-# Pre-mortem L2: memory limit is required, and must be proven to fire once in M1.
+# Pre-mortem L2: memory limit is required. Proven to fire 2026-12-18 (40M test job OOM-killed);
+# measured peak of the BA list + 100 texts: 100 MB -> 200M = 2x headroom.
 MemoryMax=200M
+MemorySwapMax=0
+CPUQuota=100%
 TimeoutStartSec=2h
 Nice=10

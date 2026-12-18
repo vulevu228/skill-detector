@@ -12,13 +12,13 @@ Status: ⬜ open · 🟢 built and proven
 
 | # | What happened before | Lesson | Check in Skill Detector | Status |
 |---|---|---|---|---|
-| L1 | Count Down: a "seen ids" state file grew to 1 million duplicate rows (142 MB) and the Pi ran out of memory (2026-11-17) | State files that keep growing are dangerous | Collector keeps only raw files + *yesterday's* ad-number list (replaced daily, never appended). Duplicates are removed on the PC | ⬜ |
-| L2 | Pi 4 froze: systemd memory limits were silently ignored (kernel flag missing, 2026-11-17) | A limit you have not checked is not a limit | Every service has `MemoryMax`; once, prove that going over it kills the job. Pages are written to disk at once, not collected in RAM | ⬜ |
+| L1 | Count Down: a "seen ids" state file grew to 1 million duplicate rows (142 MB) and the Pi ran out of memory (2026-11-17) | State files that keep growing are dangerous | Text index (`state/<source>_text_ids.txt.gz`) is rewritten daily and cut to ads still listed, so it cannot grow past the live ads; tested | 🟢 built 2026-12-18 |
+| L2 | Pi 4 froze: systemd memory limits were silently ignored (kernel flag missing, 2026-11-17) | A limit you have not checked is not a limit | Every service has `MemoryMax`; once, prove that going over it kills the job. Pages are written to disk at once, not collected in RAM | 🟢 proven 2026-12-18: 40M test job OOM-killed on the Pi 5; collector peak 100 MB under 200M |
 | L3 | AISStream connect time grew slowly; failures went from 3 % to 33 % of runs | Things get slow before they break | `runs.csv` logs seconds per run; health report warns when run time doubles vs the 7-day median | ⬜ |
 | L4 | Postgres on Istanbul time shifted whole days; Pi on Berlin time, PC on UTC+3 | Time zones break silently | All timestamps UTC; folders by UTC date; a test checks it | ⬜ |
-| L5 | Sky & Sea "Hamburg port boom" was a collector artefact | A change in how you collect makes fake trends | `collector_version` in every row; search changes logged in `docs/decisions.md` and marked on charts | ⬜ |
-| L6 | Pipeline sweep 2026-10-22: runs said OK, data was wrong | Check the data, not the exit code | Daily shape check: ad count within ±30 % of yesterday, no empty files, required fields present | ⬜ |
-| L7 | An old SD-card system could have run a second copy of all collectors | Never two collectors for one job | Lock file; collector installed on the Pi 5 only | ⬜ |
+| L5 | Sky & Sea "Hamburg port boom" was a collector artefact | A change in how you collect makes fake trends | `collector_version` in every row; search changes logged in `docs/decisions.md` and marked on charts | 🟢 built (`_cv` in every row, `collector_version` in runs.csv + manifest); charts in M5 |
+| L6 | Pipeline sweep 2026-10-22: runs said OK, data was wrong | Check the data, not the exit code | Daily shape check: ad count within ±30 % of yesterday, no empty files, required fields present | 🟡 partly: received vs expected per BA search part (0.5 % drift allowed) + warn if a source drops below half of its last good run; field checks come in M2 |
+| L7 | An old SD-card system could have run a second copy of all collectors | Never two collectors for one job | Lock file; collector installed on the Pi 5 only | 🟢 Pi 5 only (2026-12-18); systemd never starts a running oneshot unit twice, so no lock file needed |
 | L8 | HTD `.git` leak (2026-11-14) | A public repo can leak | `.gitignore` + `scripts/guard_no_data.py` in pre-commit **and** CI + gitleaks + GitHub push protection | 🟢 (skeleton) |
 
 ---
@@ -35,9 +35,9 @@ Status: ⬜ open · 🟢 built and proven
 ### M1 - Collector
 | # | Risk | Check | Status |
 |---|---|---|---|
-| R1.1 | Run breaks halfway -> day looks like many jobs closed | `_COMPLETE` marker written last; later steps skip days without it | ⬜ |
-| R1.2 | Full text fetched for every ad every day -> too many requests | Details only for ads not in yesterday's list | ⬜ |
-| R1.3 | HTTP 429 / format change | Back-off + retry; validate reply shape; stop the day with a clear error, never save junk | ⬜ |
+| R1.1 | Run breaks halfway -> day looks like many jobs closed | `_COMPLETE` marker written last; later steps skip days without it | 🟢 built + tested; half-written day folders are deleted on the next run |
+| R1.2 | Full text fetched for every ad every day -> too many requests | Details only for ads not in yesterday's list | 🟢 built + tested: text only for ads not in the text index, newest first, max 12,000/day |
+| R1.3 | HTTP 429 / format change | Back-off + retry; validate reply shape; stop the day with a clear error, never save junk | 🟢 built: 3 retries (5/20/60 s); source error -> exit 1, its text index kept; one broken career page does not stop the others |
 | R1.4 | SSD fills up | Measure MB/day in the first 3 days; disk-free warning in the health report | ⬜ |
 | R1.5 | Raw ads have only one copy (side-pi backup keeps only `gold/` + `runs.csv`, decided 2026-12-18) -> SSD failure loses all history | Accepted; gold survives; re-check when the side-pi gets a bigger card | 🟡 accepted |
 | R1.6 | Pi 5 processing step pushes memory over the edge (Nov 2026 freezes) | `MemoryMax=500M` + `POLARS_MAX_THREADS=2`; one day per run; prove `memory.peak` stays under the cap | ⬜ |

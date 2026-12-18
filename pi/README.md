@@ -1,4 +1,7 @@
-# Pi 5 files (drafts until M1/M2)
+# Pi 5 files
+
+`skill-detector-collect.*` installed 2026-12-18 (M1). `skill-detector-process.*` are drafts until M2.
+Code on the Pi: `~/skill-detector` (copied with `git archive`; `DEPLOYED_COMMIT` names the commit).
 
 The Pi 5 runs every daily step, so the pipeline runs without the PC.
 

@@ -4,6 +4,17 @@ One entry per milestone. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-18 - M1 collector (in progress: needs 3 complete days)
+- Collector for BA (full daily list of 161,541 office ads, exact splits under the 10,000
+  limit), Arbeitnow, 26 company career feeds and Adzuna summary calls (skipped until keys exist).
+- Installed on the Pi 5: `skill-detector-collect.timer` daily 06:00 Berlin, `MemoryMax=200M`
+  (limit proven: a 40 MB test job was killed). First run 2026-12-18 10:30-11:20 CET: complete,
+  all sources ok (Adzuna skipped); BA 161,570 ads (161,591 expected), 11,990 texts, 149,580 still
+  without text; Arbeitnow 4,402; career pages 2,640; 44 MB on disk; memory peak 137 MB.
+- side-pi backup excludes `skilldetector/landing`, `bronze`, `silver`.
+- HamburgStudentJobs history imported: 10,343 ads from 83 days (2026-09-27 -> 2026-12-18).
+- Leak guard now also catches v6 API dumps (`"referenznummer"`).
+
 ### 2026-12-18 - M0 API test
 - BA Jobsuche measured: 161,535 office-job ads (33 job fields), ~6,600 new/day, 10,000 results
   per search (split by job field + day), full text via `v4/jobdetails`, no KldB code in ads.
