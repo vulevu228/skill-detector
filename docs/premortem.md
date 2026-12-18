@@ -28,9 +28,9 @@ Status: ⬜ open · 🟢 built and proven
 ### M0 - API test
 | # | Risk | Check | Status |
 |---|---|---|---|
-| R0.1 | API caps results per search -> ads silently missing | Compare the API's total count with ads received; if different, split searches (job category / state) | ⬜ |
-| R0.2 | Full ad text no longer available from the details endpoint | Test first in M0; if missing, decide another route before M1 | ⬜ |
-| R0.3 | Local LLM too slow for the daily volume | Measure ads/day and seconds per ad in M0; LLM only on data/AI/IT + sample (decided) | ⬜ |
+| R0.1 | API caps results per search -> ads silently missing | Compare the API's total count with ads received; if different, split searches (job category / state) | ✅ 2026-12-18: cap = 10,000/search; split by job field + 1 day; 3 fields total = received |
+| R0.2 | Full ad text no longer available from the details endpoint | Test first in M0; if missing, decide another route before M1 | ✅ 2026-12-18: `v4/jobdetails` gives full text (40/40) |
+| R0.3 | Local LLM too slow for the daily volume | Measure ads/day and seconds per ad in M0; LLM only on data/AI/IT + sample (decided) | ✅ 2026-12-18: ~18 s/ad on CPU -> sample ~50/day + 100 labelled ads |
 
 ### M1 - Collector
 | # | Risk | Check | Status |
@@ -63,7 +63,7 @@ Status: ⬜ open · 🟢 built and proven
 ### M5 - Salaries + dashboard
 | # | Risk | Check | Status |
 |---|---|---|---|
-| R5.1 | Entgeltatlas uses job codes (KldB), ads use titles -> join fails | Check the job-code field in M0 | ⬜ |
+| R5.1 | Entgeltatlas uses job codes (KldB), ads use titles -> join fails | Check the job-code field in M0 | 🟡 M0: ads have `hauptberufId` (BERUFENET), not KldB -> lookup table needed in M5 |
 | R5.2 | Salary read as "per ad" | Dashboard says "median salary for this job type" | ⬜ |
 
 ### M6 - Publish
