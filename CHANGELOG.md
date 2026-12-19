@@ -23,7 +23,7 @@ One entry per milestone. Newest first.
 - Leak guard now also catches v6 API dumps (`"referenznummer"`).
 - Adzuna keys added 2026-12-18 13:47 +03 in the Pi 5 `.env` (read by both services). Same free
   account as HamburgStudentJobs: 250 calls/day, 2,500/month shared (HSJ ~13/day, this ~31/day).
-  First run with keys: 2026-12-19 06:00 Berlin - not yet checked.
+  First run with keys: 2026-12-19 06:00 Berlin - tested ok: 30/30 items, 0 errors, 31 calls.
 
 ### 2026-12-18 - M0 API test
 - BA Jobsuche measured: 161,535 office-job ads (33 job fields), ~6,600 new/day, 10,000 results
