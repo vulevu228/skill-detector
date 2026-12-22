@@ -8,7 +8,7 @@ requires-python = ">=3.12"
 dependencies = ["requests>=2.31", "polars>=1.20"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "pre-commit>=3.7"]
+dev = ["pytest>=8", "openpyxl>=3.1", "ruff>=0.6", "pre-commit>=3.7"]
 
 [build-system]
 requires = ["setuptools>=68"]

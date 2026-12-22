@@ -34,3 +34,4 @@ gets a line here **and** a new `COLLECTOR_VERSION`.
 | 2026-12-22 | The same job (company + title) counts once for Germany and once in each city | One employer posting a job in 200 cities must not count 200 times; per city it is a real local offer |
 | 2026-12-22 | Trend table counts new jobs per week (`first_seen`), without the first collection day | On 2026-12-18 every ad looked new; open jobs change slowly and hide trends |
 | 2026-12-22 | Word list v1: 79 skills in 11 groups | Covers office, business software, IT and AI |
+| 2026-12-22 | Labels have two marks: 1 = asked for or used, 2 = only mentioned | The word list finds mentions; two marks show how often a mention is a real requirement |

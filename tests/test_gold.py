@@ -14,14 +14,14 @@ FRI = date(2026, 12, 18)  # first collection day; its week starts Monday 2026-12
 MON = date(2026, 12, 21)
 
 
-def ba(ref, title, city="Hamburg", company="Muster GmbH", plz="20095"):
+def ba(ref, title, city="Hamburg", company="Muster GmbH", plz="20095", region=None):
     return {
         "referenznummer": ref,
         "stellenangebotsTitel": title,
         "firma": company,
         "_field": "Informatik",
         "_cv": 1,
-        "stellenlokationen": [{"adresse": {"ort": city, "plz": plz}}],
+        "stellenlokationen": [{"adresse": {"ort": city, "plz": plz, "region": region}}],
     }
 
 
@@ -138,3 +138,18 @@ def test_rebuilding_gives_the_same_rows_in_the_same_order(tmp_path):
     for _ in range(3):
         proc.run(tmp_path)
         assert pl.read_parquet(path).equals(first)
+
+
+def test_ba_ads_abroad_are_not_german_demand(tmp_path):
+    ads = [
+        ba("de1", "Job 1", "Ulm", region="BAYERN", plz=None),  # state is enough
+        ba("de2", "Job 2", None, region=None, plz=None),  # no place at all: stays in
+        ba("at1", "Job 3", "Linz", region="OBEROESTERREICH", plz="4020"),
+        ba("at2", "Job 4", "Wien", region="WIEN", plz=None),
+        ba("ch1", "Job 5", "Zürich", region=None, plz="8032"),
+    ]
+    write_day(tmp_path, FRI, OLD + ads, {a["referenznummer"]: "SQL" for a in ads})
+    proc.run(tmp_path)
+    t = pl.read_parquet(tmp_path / "gold" / "skill_open.parquet")
+    assert row(t, area_level="country", skill="SQL")["jobs_with_skill"] == 2
+    assert set(t.filter(pl.col("area_level") == "city")["area"]) == {"Ulm"}

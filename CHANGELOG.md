@@ -4,7 +4,12 @@ One entry per milestone. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-22 - M4 labelling sheet (labels still to do)
+- `python -m skill_detector.labels`: draws 100 random ads and builds an Excel workbook (kept
+  outside the repo); rules in `docs/labelling_rules.md`.
+
 ### 2026-12-22 - M3 skill finder + gold (in progress: charts missing)
+- Fixed: BA ads in Austria, Switzerland etc. (~4 %) were counted as Germany.
 - Word list v1 (`skills/wordlist.py`), run on every saved ad text; 35 tricky cases pass.
 - Gold tables: skill x week x city and skill x city for open jobs, per source.
 - Real data on the Pi 5: 69,434 ad texts searched in 39 s, memory peak 232 MB.

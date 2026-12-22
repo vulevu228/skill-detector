@@ -7,7 +7,8 @@ How jobs are counted:
 - per source, never summed: the same job can be on several boards
 - the same company + title counts ONCE per area: once for Germany, once in each city
 - shares use only jobs with a saved ad text (`jobs_with_text`); `jobs_total` shows the coverage
-- German places only: career pages and Arbeitnow also list London, Paris, ... (see `_places`)
+- German places only: BA also lists jobs in Austria and Switzerland (about 4 %), career pages
+  and Arbeitnow also London, Paris, ... (see `_german_only`)
 - ads already online on the first collection day are not "new", so they are not in skill_week
 """
 
@@ -33,6 +34,24 @@ ENGLISH = {
     "hanover": "hannover",
     "frankfurt": "frankfurt am main",
 }
+STATES = [
+    "BADEN_WUERTTEMBERG",
+    "BAYERN",
+    "BERLIN",
+    "BRANDENBURG",
+    "BREMEN",
+    "HAMBURG",
+    "HESSEN",
+    "MECKLENBURG_VORPOMMERN",
+    "NIEDERSACHSEN",
+    "NORDRHEIN_WESTFALEN",
+    "RHEINLAND_PFALZ",
+    "SAARLAND",
+    "SACHSEN",
+    "SACHSEN_ANHALT",
+    "SCHLESWIG_HOLSTEIN",
+    "THUERINGEN",
+]
 KEY = ["source", "ad_id"]
 
 
@@ -62,19 +81,30 @@ def _places(open_file: Path) -> pl.DataFrame:
 
 
 def _german_only(ads: pl.DataFrame, places: pl.DataFrame) -> pl.DataFrame:
-    """BA ads keep their city; other sources get BA's spelling, foreign/unknown places go."""
+    """BA ads keep their city; other sources get BA's spelling, foreign places go.
+
+    BA ads need a German state; without a state the postcode decides. BA ads with no place at
+    all (about 1 %) stay in: nearly all BA jobs are German.
+    """
     ads = (
-        ads.with_columns(pl.col("source", "city").cast(pl.String))
+        ads.with_columns(pl.col("source", "city", "plz", "region").cast(pl.String))
         .with_columns(_short("city").replace(ENGLISH).alias("short"))
         .join(places, on="short", how="left")
     )
     is_ba = pl.col("source") == "ba"
+    ba_german = pl.coalesce(
+        pl.col("region").is_in(STATES), pl.col("plz").str.contains(r"^\d{5}$"), pl.lit(True)
+    )
     says_germany = pl.col("city").str.to_lowercase().str.contains(r"\b(?:germany|deutschland)\b")
     abroad = pl.col("city").str.contains(",") & ~says_germany
     return (
-        ads.filter(is_ba | says_germany | (pl.col("de_city").is_not_null() & ~abroad))
+        ads.filter(
+            pl.when(is_ba)
+            .then(ba_german)
+            .otherwise(says_germany | (pl.col("de_city").is_not_null() & ~abroad))
+        )
         .with_columns(pl.when(is_ba).then("city").otherwise("de_city").alias("city"))
-        .drop("short", "de_city")
+        .drop("short", "de_city", "plz", "region")
     )
 
 
@@ -147,7 +177,7 @@ def _is_current(path: Path) -> bool:
 
 def _new_ads(root: Path, open_file: Path, start: date, end: date) -> pl.DataFrame:
     """Ads first seen from start to end, open or closed by now; `job` = company + title."""
-    cols = [*KEY, "title", "company", "city", "first_seen"]
+    cols = [*KEY, "title", "company", "city", "plz", "region", "first_seen"]
     closed = sorted((root / "silver" / "ads_closed").glob("month=*/*.parquet"))
     parts = [
         pl.read_parquet(f, columns=cols)
@@ -207,7 +237,7 @@ def build_gold(root: Path) -> dict[str, int]:
             built += 1
         week += timedelta(weeks=1)
 
-    now = pl.read_parquet(open_file, columns=[*KEY, "city", "dup_group"]).rename(
+    now = pl.read_parquet(open_file, columns=[*KEY, "city", "plz", "region", "dup_group"]).rename(
         {"dup_group": "job"}
     )
     table = count_skills(_german_only(now, places).join(skills, on=KEY, how="left"))

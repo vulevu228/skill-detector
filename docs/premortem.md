@@ -54,7 +54,7 @@ Status: ⬜ open · 🟢 built and proven
 |---|---|---|---|
 | R3.1 | False hits ("R", "Go", "Java" in "JavaScript", "SAP" inside words) | `tests/tricky_skills.txt` written **before** the code; test must pass | 🟢 2026-12-22: 35 cases pass; ~70 real snippets for 9 risky names read by hand, all correct |
 | R3.2 | German/English variants of one skill | One mapping table: spelling -> skill name | 🟢 2026-12-22: `skills/wordlist.py` is the one table; `WORDLIST_VERSION` change -> all texts searched again |
-| R3.3 | Arbeitnow and career pages also list jobs abroad (London, Paris, Singapore) -> counted as German demand | Keep only places BA lists with a 5-digit postcode, or ads that say Germany | 🟢 2026-12-22: tested; the 45 biggest places checked by hand, all German |
+| R3.3 | Arbeitnow and career pages also list jobs abroad (London, Paris, Singapore) -> counted as German demand | Keep only places BA lists with a 5-digit postcode, or ads that say Germany | 🟢 2026-12-22: tested. First version missed BA itself (~4 % of its ads are abroad, mostly Austria), found while drawing the label sample; BA ads now need a German state or 5-digit postcode |
 | R3.4 | BA texts are still being fetched, newest ads first -> shares over all open jobs are tilted to new ads | `jobs_with_text` next to `jobs_total` in every row; no chart from `skill_open` until coverage is near 100 % | 🟡 2026-12-22: 50,598 of 142,208 open BA jobs have a text; new jobs ~96 % |
 | R3.5 | A word in the ad is not always a requirement ("our AI products", "keeping statistics") | Say "ads that mention", not "require"; M4 measures precision | 🟡 |
 
@@ -64,7 +64,7 @@ Status: ⬜ open · 🟢 built and proven
 | R4.1 | LLM invents skills | Evidence check: skill kept only if supported by the ad text | ⬜ |
 | R4.2 | Broken / non-JSON output | Validate against a fixed schema; retry once; log failures | ⬜ |
 | R4.3 | Model update -> fake trend | Pin model + version; store it in every row | ⬜ |
-| R4.4 | Hand labels reflect one person's judgement | Written labelling rules; re-label 20 ads a week later and measure agreement | ⬜ |
+| R4.4 | Hand labels reflect one person's judgement | Written labelling rules; re-label 20 ads a week later and measure agreement | 🟡 2026-12-22: rules in `docs/labelling_rules.md`; second round (same 20 ads) prepared, not done yet |
 
 ### M5 - Salaries + dashboard
 | # | Risk | Check | Status |
