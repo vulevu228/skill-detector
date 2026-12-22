@@ -28,3 +28,6 @@ target-version = "py312"
 [tool.ruff.lint]
 # DTZ = no date or time without a time zone (pre-mortem L4: everything is UTC)
 select = ["E", "F", "W", "I", "B", "UP", "DTZ"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/skill_detector/skills/wordlist.py" = ["E501"]  # one pattern per line is easier to read

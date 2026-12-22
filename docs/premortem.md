@@ -45,15 +45,18 @@ Status: ⬜ open · 🟢 built and proven
 ### M2 - Cleaning
 | # | Risk | Check | Status |
 |---|---|---|---|
-| R2.1 | Staffing agencies post the same job many times -> inflated counts | Flag agency ads; second dedupe on company + title + city | 🟡 built: `dup_group` (company + title, gender tags removed) + `dup_rank`/`dup_count`; 34,066 of 168,710 ads are in groups > 1 (2026-12-18). City not in the key yet: decide in M3 whether one ad x 200 cities counts once |
+| R2.1 | Staffing agencies post the same job many times -> inflated counts | Flag agency ads; second dedupe on company + title + city | 🟡 built: `dup_group` (company + title, gender tags removed) + `dup_rank`/`dup_count`; 34,066 of 168,710 ads are in groups > 1 (2026-12-18). Decided 2026-12-22: the same job counts once for Germany and once in each city |
 | R2.2 | One failed day makes ads look closed | Ad is "closed" only after 2 complete days missing | 🟢 built + tested (also: a failed source's ads are never counted as missing; incomplete days skipped). Proven on real days: 6,581 ads closed by 2026-12-22 |
 | R2.3 | A closed ad is listed again and looks like a new one -> too many "new" ads, wrong `first_seen` | Look new ids up in the closings of the last 90 days; keep `first_seen`, count `reopened` | 🟢 2026-12-22: found on real data (84 of 6,581 closed ads were back); fixed, tested, history replayed |
 
 ### M3 - Word list
 | # | Risk | Check | Status |
 |---|---|---|---|
-| R3.1 | False hits ("R", "Go", "Java" in "JavaScript", "SAP" inside words) | `tests/tricky_skills.txt` written **before** the code; test must pass | ⬜ |
-| R3.2 | German/English variants of one skill | One mapping table: spelling -> skill name | ⬜ |
+| R3.1 | False hits ("R", "Go", "Java" in "JavaScript", "SAP" inside words) | `tests/tricky_skills.txt` written **before** the code; test must pass | 🟢 2026-12-22: 35 cases pass; ~70 real snippets for 9 risky names read by hand, all correct |
+| R3.2 | German/English variants of one skill | One mapping table: spelling -> skill name | 🟢 2026-12-22: `skills/wordlist.py` is the one table; `WORDLIST_VERSION` change -> all texts searched again |
+| R3.3 | Arbeitnow and career pages also list jobs abroad (London, Paris, Singapore) -> counted as German demand | Keep only places BA lists with a 5-digit postcode, or ads that say Germany | 🟢 2026-12-22: tested; the 45 biggest places checked by hand, all German |
+| R3.4 | BA texts are still being fetched, newest ads first -> shares over all open jobs are tilted to new ads | `jobs_with_text` next to `jobs_total` in every row; no chart from `skill_open` until coverage is near 100 % | 🟡 2026-12-22: 50,598 of 142,208 open BA jobs have a text; new jobs ~96 % |
+| R3.5 | A word in the ad is not always a requirement ("our AI products", "keeping statistics") | Say "ads that mention", not "require"; M4 measures precision | 🟡 |
 
 ### M4 - LLM
 | # | Risk | Check | Status |

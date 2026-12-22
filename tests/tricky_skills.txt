@@ -21,3 +21,21 @@ MUST English | Verhandlungssichere Englischkenntnisse
 MUST English | Fluent English is required
 MUST ChatGPT | Sie nutzen KI-Tools wie ChatGPT im Arbeitsalltag
 MUST_NOT Driving licence | Kein Führerschein erforderlich
+
+# Added 2026-12-22 with the finder
+MUST R | Sie arbeiten mit Python, R und SQL
+MUST_NOT R | Python und R&D sind Ihre Leidenschaft
+MUST_NOT R | Ansprechpartner: Dr. R. Muster
+MUST Go | Backend with Java, Go or Rust
+MUST_NOT Excel | People who excel at teamwork
+MUST Excel | Gute Excelkenntnisse und Word
+MUST Driving licence | Führerschein Klasse B
+MUST C++ | Embedded-Entwicklung in C++ und C
+MUST C# / .NET | Entwicklung mit C#/.NET Core
+MUST AI (general) | Interesse an KI-gestützten Prozessen
+MUST_NOT AI (general) | Kita-Zuschuss und Kinderbetreuung
+MUST Copilot | Einsatz von Microsoft Copilot im Büro
+MUST_NOT React | We react quickly to customer needs
+MUST SQL | Kenntnisse in PostgreSQL oder MySQL
+MUST_NOT Java | Frontend with Java Script and CSS
+MUST_NOT English | (English version below)

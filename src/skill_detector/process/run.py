@@ -1,4 +1,5 @@
-"""Daily processing on the Pi 5 (07:00 Berlin): every new COMPLETE landing day -> bronze -> silver.
+"""Daily processing on the Pi 5 (07:00 Berlin): new COMPLETE landing days -> bronze -> silver,
+then skills found in the new ad texts (word list) and the gold tables.
 
 python -m skill_detector.process [--root PATH] [--rebuild]
 Days are applied oldest first; a day without _COMPLETE is never touched (the collector may
@@ -21,7 +22,9 @@ import polars as pl
 
 from ..bronze.build import build_day
 from ..collector import config as C
+from ..gold.build import build_gold
 from ..silver.build import load_state, update_day
+from ..skills.scan import scan_new_texts
 from .checks import check_day
 
 
@@ -82,6 +85,15 @@ def run(root: Path, rebuild: bool = False) -> int:
             flush=True,
         )
     import_hsj(root)
+    t = time.time()
+    texts = scan_new_texts(root)
+    t2 = time.time()
+    gold = build_gold(root)
+    print(
+        f"skills: {texts:,} new texts searched ({t2 - t:.0f} s) | gold: {gold['weeks']} weeks, "
+        f"{gold['rows_open']:,} rows for open jobs ({time.time() - t2:.0f} s)",
+        flush=True,
+    )
     return 1 if problems else 0
 
 

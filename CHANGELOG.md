@@ -4,6 +4,11 @@ One entry per milestone. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-22 - M3 skill finder + gold (in progress: charts missing)
+- Word list v1 (`skills/wordlist.py`), run on every saved ad text; 35 tricky cases pass.
+- Gold tables: skill x week x city and skill x city for open jobs, per source.
+- Real data on the Pi 5: 69,434 ad texts searched in 39 s, memory peak 232 MB.
+
 ## v0.2-M2 - 2026-12-22 - Cleaning
 
 ### 2026-12-22 - Returning ads + safety checks

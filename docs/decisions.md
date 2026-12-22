@@ -31,3 +31,6 @@ gets a line here **and** a new `COLLECTOR_VERSION`.
 | 2026-12-18 | Open ads in versioned files `silver/ads_open/as_of=D.parquet`, `_state.json` written last | A crash at any point redoes the day from yesterday's file; never applies a day twice |
 | 2026-12-22 | An ad listed again after closing is the same ad: `first_seen` and `days_seen` carry on, `reopened` counts returns; closings older than 90 days are not searched | 84 of 6,581 closed ads came back within 2 days and were counted as new. 90 days keeps memory flat |
 | 2026-12-22 | A failed shape check ends processing with exit code 1 but still stores the day | The health report shows it the same morning; raw files allow a replay with `--rebuild` |
+| 2026-12-22 | The same job (company + title) counts once for Germany and once in each city | One employer posting a job in 200 cities must not count 200 times; per city it is a real local offer |
+| 2026-12-22 | Trend table counts new jobs per week (`first_seen`), without the first collection day | On 2026-12-18 every ad looked new; open jobs change slowly and hide trends |
+| 2026-12-22 | Word list v1: 79 skills in 11 groups | Covers office, business software, IT and AI |

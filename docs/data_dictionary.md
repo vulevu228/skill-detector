@@ -115,6 +115,24 @@ Text table: `source`, `ad_id`, `day`, `text` (raw), `occupation_id` (BA BERUFENE
 | `silver/ads_closed/month=YYYY-MM/D.parquet` | one **closing** found when day D was processed; `last_seen` = last day listed, `closed_detected` = D. An ad that came back stays here too: closed now = `ads_closed` minus `ads_open` |
 | `silver/texts/date=D/part.parquet` | one cleaned ad text saved on day D (HTML/Markdown removed) + `text_chars` (characters) |
 | `silver/hsj_ads.parquet` | HamburgStudentJobs history, one row per ad |
+| `silver/skills/v<N>/date=D.parquet` | one ad text of day D: `source`, `ad_id`, `skills` (list of names, empty if none); `v<N>` = word-list version |
 | `silver/_state.json` | last processed day, counts, current open file |
 
 Note: on the first day (2026-12-18) every ad has `first_seen` = 2026-12-18; use `posted` for when an ad really appeared.
+
+### Gold (M3) - aggregates only
+
+`gold/skill_week/week=<Monday>.parquet` = jobs first seen in that week; `gold/skill_open.parquet` = jobs open on the newest day.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `week` / `as_of` | date | Monday of the week (UTC) / day of the open-jobs table |
+| `days_covered` | int | collected days in that week (7 = full week; week table only) |
+| `source` | str | `ba`, `arbeitnow`, `ats`; never add them up, the same job can be on several |
+| `area_level`, `area` | str | `country` = Germany, or `city` (BA spelling, e.g. `Nürnberg, Mittelfranken`) |
+| `skill_group`, `skill` | str | from `skills/wordlist.py`; pairs with 0 jobs have no row |
+| `jobs_with_skill` | int, jobs | different jobs (company + title) whose text mentions the skill |
+| `jobs_with_text` | int, jobs | different jobs with a saved text = the base of the share |
+| `jobs_total` | int, jobs | all different jobs, with or without a saved text |
+| `share_pct` | float, % | `jobs_with_skill` / `jobs_with_text` x 100 |
+| `wordlist_version` | int | word list used |
