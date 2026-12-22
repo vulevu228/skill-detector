@@ -147,9 +147,11 @@ def test_ba_ads_abroad_are_not_german_demand(tmp_path):
         ba("at1", "Job 3", "Linz", region="OBEROESTERREICH", plz="4020"),
         ba("at2", "Job 4", "Wien", region="WIEN", plz=None),
         ba("ch1", "Job 5", "Zürich", region=None, plz="8032"),
+        ba("at3", "Job 6", "Wien", region=None, plz=None),  # only a city name
+        ba("de3", "Job 7", "Berlin", region=None, plz=None),
     ]
     write_day(tmp_path, FRI, OLD + ads, {a["referenznummer"]: "SQL" for a in ads})
     proc.run(tmp_path)
     t = pl.read_parquet(tmp_path / "gold" / "skill_open.parquet")
-    assert row(t, area_level="country", skill="SQL")["jobs_with_skill"] == 2
-    assert set(t.filter(pl.col("area_level") == "city")["area"]) == {"Ulm"}
+    assert row(t, area_level="country", skill="SQL")["jobs_with_skill"] == 3
+    assert set(t.filter(pl.col("area_level") == "city")["area"]) == {"Ulm", "Berlin"}

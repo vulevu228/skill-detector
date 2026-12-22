@@ -83,8 +83,8 @@ def _places(open_file: Path) -> pl.DataFrame:
 def _german_only(ads: pl.DataFrame, places: pl.DataFrame) -> pl.DataFrame:
     """BA ads keep their city; other sources get BA's spelling, foreign places go.
 
-    BA ads need a German state; without a state the postcode decides. BA ads with no place at
-    all (about 1 %) stay in: nearly all BA jobs are German.
+    BA ads need a German state; without one the postcode decides, then the city name.
+    BA ads with no place at all (about 1 %) stay in: nearly all BA jobs are German.
     """
     ads = (
         ads.with_columns(pl.col("source", "city", "plz", "region").cast(pl.String))
@@ -93,7 +93,9 @@ def _german_only(ads: pl.DataFrame, places: pl.DataFrame) -> pl.DataFrame:
     )
     is_ba = pl.col("source") == "ba"
     ba_german = pl.coalesce(
-        pl.col("region").is_in(STATES), pl.col("plz").str.contains(r"^\d{5}$"), pl.lit(True)
+        pl.col("region").is_in(STATES),
+        pl.col("plz").str.contains(r"^\d{5}$"),
+        pl.col("de_city").is_not_null() | pl.col("city").is_null(),
     )
     says_germany = pl.col("city").str.to_lowercase().str.contains(r"\b(?:germany|deutschland)\b")
     abroad = pl.col("city").str.contains(",") & ~says_germany
