@@ -127,3 +127,14 @@ def test_new_word_list_version_searches_all_texts_again(tmp_path, monkeypatch):
     monkeypatch.setattr(scan, "WORDLIST_VERSION", 99)
     assert scan.scan_new_texts(tmp_path) == 1
     assert [d.name for d in (tmp_path / "silver" / "skills").iterdir()] == ["v99"]
+
+
+def test_rebuilding_gives_the_same_rows_in_the_same_order(tmp_path):
+    everything = {f"old{i}": "Python SQL Java Linux Git Docker SAP Excel" for i in range(9)}
+    write_day(tmp_path, FRI, OLD, everything)
+    proc.run(tmp_path)
+    path = tmp_path / "gold" / "skill_open.parquet"
+    first = pl.read_parquet(path)
+    for _ in range(3):
+        proc.run(tmp_path)
+        assert pl.read_parquet(path).equals(first)

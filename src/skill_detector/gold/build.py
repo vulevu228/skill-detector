@@ -121,7 +121,12 @@ def count_skills(ads: pl.DataFrame) -> pl.DataFrame:
             "wordlist_version",
         )
         .sort(
-            "source", "area_level", "area", "jobs_with_skill", descending=[False, True, False, True]
+            "source",
+            "area_level",
+            "area",
+            "jobs_with_skill",
+            "skill",
+            descending=[False, True, False, True, False],
         )
     )
 
