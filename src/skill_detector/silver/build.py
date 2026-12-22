@@ -11,6 +11,9 @@ Rules (docs/milestones.md M2):
 - an ad missing from a complete day counts as "missed" only if its SOURCE was ok/warn that
   day (a failed source says nothing about its ads); 2 misses in a row -> closed
 - closed ads keep last_seen = the last day they were listed
+- a closed ad that is listed again is the SAME ad: first_seen and days_seen carry on and
+  `reopened` counts the returns. Its old row stays in ads_closed (that folder is a log of
+  closings), so "closed now" = ads_closed minus ads_open.
 - dup_group = hash of normalised company + title; dup_rank 1 = the ad that counts for skills
   (BA first, then career pages, then Arbeitnow; within a source the oldest)
 """
@@ -21,12 +24,13 @@ import html
 import json
 import os
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import polars as pl
 
 CLOSE_AFTER_MISSES = 2
+REOPEN_LOOKBACK_DAYS = 90  # closings older than this are not searched (keeps memory flat)
 CATEGORY_COLS = ["source", "city", "plz", "region", "field", "occupation", "contract", "pay_kind"]
 SOURCE_RANK = {"ba": 1, "ats": 2, "arbeitnow": 3}
 
@@ -84,6 +88,40 @@ def _save_state(root: Path, state: dict) -> None:
     os.replace(tmp, p)
 
 
+def _closed_before(root: Path, day: date, keys: pl.DataFrame) -> pl.DataFrame:
+    """Latest closing (last 90 days) of each ad in `keys`: what it had when it was closed."""
+    oldest = day - timedelta(days=REOPEN_LOOKBACK_DAYS)
+    found = []
+    for f in sorted((root / "silver" / "ads_closed").glob("month=*/*.parquet")):
+        # strictly before today: a crashed attempt of the same day may have left its file
+        if not oldest <= date.fromisoformat(f.stem) < day:
+            continue
+        cols = ["source", "ad_id", "first_seen", "days_seen", "reopened", "closed_detected"]
+        have = pl.read_parquet_schema(f)
+        df = pl.read_parquet(f, columns=[c for c in cols if c in have])
+        if "reopened" not in have:  # files written before 2026-12-22
+            df = df.with_columns(pl.lit(0, pl.Int32).alias("reopened"))
+        found.append(df.select(cols).join(keys, on=["source", "ad_id"], how="semi"))
+    if not found:
+        return keys.clear().with_columns(
+            pl.lit(None, pl.Date).alias("old_first"),
+            pl.lit(None, pl.Int32).alias("old_days"),
+            pl.lit(None, pl.Int32).alias("old_reopened"),
+        )
+    return (
+        pl.concat(found)
+        .sort("closed_detected")
+        .unique(subset=["source", "ad_id"], keep="last")
+        .select(
+            "source",
+            "ad_id",
+            pl.col("first_seen").alias("old_first"),
+            pl.col("days_seen").alias("old_days"),
+            pl.col("reopened").alias("old_reopened"),
+        )
+    )
+
+
 def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
     """Apply one processed bronze day to silver. Days must come in order (checked)."""
     state = load_state(root)
@@ -110,22 +148,38 @@ def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
         pl.lit(day).alias("last_seen"),
     )
     keys_today = today.select("source", "ad_id")
+    reopened_today = 0
     del today
     if prev is None:
         merged = seen_today.with_columns(
             pl.lit(day).alias("first_seen"),
             pl.lit(1, pl.Int32).alias("days_seen"),
             pl.lit(0, pl.Int32).alias("missed"),
+            pl.lit(0, pl.Int32).alias("reopened"),
         )
         closed = merged.clear()
     else:
-        book = prev.select("source", "ad_id", "first_seen", "days_seen", "missed", "last_seen")
-        listed = seen_today.join(
-            book.drop("last_seen", "missed"), on=["source", "ad_id"], how="left"
-        ).with_columns(
-            pl.col("first_seen").fill_null(pl.lit(day)),
-            (pl.col("days_seen").fill_null(0) + 1).cast(pl.Int32),
-            pl.lit(0, pl.Int32).alias("missed"),
+        if "reopened" not in prev.columns:  # open file written before 2026-12-22
+            prev = prev.with_columns(pl.lit(0, pl.Int32).alias("reopened"))
+        book = prev.select("source", "ad_id", "first_seen", "days_seen", "reopened")
+        back = _closed_before(
+            root, day, keys_today.join(book, on=["source", "ad_id"], how="anti")
+        )  # not open yesterday, but closed earlier -> the ad came back
+        reopened_today = back.height
+        listed = (
+            seen_today.join(book, on=["source", "ad_id"], how="left")
+            .join(back, on=["source", "ad_id"], how="left")
+            .with_columns(
+                pl.coalesce("first_seen", "old_first", pl.lit(day)).alias("first_seen"),
+                (pl.coalesce("days_seen", "old_days", pl.lit(0)) + 1)
+                .cast(pl.Int32)
+                .alias("days_seen"),
+                pl.lit(0, pl.Int32).alias("missed"),
+                pl.coalesce("reopened", pl.col("old_reopened") + 1, pl.lit(0))
+                .cast(pl.Int32)
+                .alias("reopened"),
+            )
+            .drop("old_first", "old_days", "old_reopened")
         )
         gone = prev.join(keys_today, on=["source", "ad_id"], how="anti")
         del prev, book, seen_today
@@ -196,6 +250,7 @@ def update_day(root: Path, day: date, ok_sources: set[str]) -> dict:
         "open_ads": merged.height,
         "listed_today": keys_today.height,
         "new_today": int((merged["first_seen"] == day).sum()),
+        "reopened_today": reopened_today,
         "closed_today": closed.height,
         "closed_total": int(state.get("closed_total", 0)) + closed.height,
         "texts_today": n_texts,

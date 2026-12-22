@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import polars as pl
 import pytest
 
+from skill_detector.bronze.build import _date
 from skill_detector.collector.store import Day
 from skill_detector.process import run as proc
 from skill_detector.silver.build import clean_text, load_state, update_day
@@ -14,28 +15,30 @@ from skill_detector.silver.build import clean_text, load_state, update_day
 D1 = date(2026, 12, 18)
 
 
-def make_day(root, day, ba=(), arbeitnow=(), texts=(), status=None, complete=True):
-    """ba / arbeitnow: ad ids listed that day; texts: BA ids whose text was saved that day."""
+def make_day(
+    root, day, ba=(), arbeitnow=(), texts=(), status=None, complete=True, drop=(), items=None
+):
+    """ba / arbeitnow: ad ids listed that day; texts: BA ids whose text was saved that day.
+    drop: raw BA fields left out (format change); items: BA ads the collector reported."""
     d = Day(root, day)
     with d.writer("ba", "list") as w:
         for ref in ba:
-            w.write(
-                {
-                    "referenznummer": ref,
-                    "stellenangebotsTitel": f"Data Analyst {ref}",
-                    "firma": "Muster GmbH",
-                    "_field": "Informatik",
-                    "_cv": 1,
-                    "datumErsteVeroeffentlichung": "2026-12-10",
-                    "stellenlokationen": [
-                        {
-                            "adresse": {"ort": "Hamburg", "plz": "20095"},
-                            "breite": 53.5,
-                            "laenge": 10.0,
-                        }
-                    ],
-                }
-            )
+            row = {
+                "referenznummer": ref,
+                "stellenangebotsTitel": f"Data Analyst {ref}",
+                "firma": "Muster GmbH",
+                "_field": "Informatik",
+                "_cv": 1,
+                "datumErsteVeroeffentlichung": "2026-12-10",
+                "stellenlokationen": [
+                    {
+                        "adresse": {"ort": "Hamburg", "plz": "20095"},
+                        "breite": 53.5,
+                        "laenge": 10.0,
+                    }
+                ],
+            }
+            w.write({k: v for k, v in row.items() if k not in drop})
     with d.writer("ba", "details") as w:
         for ref in texts:
             w.write(
@@ -53,6 +56,7 @@ def make_day(root, day, ba=(), arbeitnow=(), texts=(), status=None, complete=Tru
                     "slug": slug,
                     "title": "Analyst",
                     "company_name": "Other AG",
+                    "location": "Berlin",
                     "created_at": 1765000000,
                     "remote": True,
                     "tags": ["sql"],
@@ -60,7 +64,10 @@ def make_day(root, day, ba=(), arbeitnow=(), texts=(), status=None, complete=Tru
                 }
             )
     status = status or {"ba": "ok", "arbeitnow": "ok"}
-    d.finish({"sources": {k: {"status": v} for k, v in status.items()}}, complete=complete)
+    sources = {k: {"status": v} for k, v in status.items()}
+    if items is not None:
+        sources["ba"]["items"] = items
+    d.finish({"sources": sources}, complete=complete)
 
 
 def open_ads(root) -> pl.DataFrame:
@@ -176,3 +183,89 @@ def test_rebuild_replays_everything(tmp_path):
 )
 def test_clean_text(raw, want):
     assert clean_text(raw) == want
+
+
+# --- ads that come back after closing -------------------------------------------------------------
+def days(root, *lists, start=0):
+    for i, ids in enumerate(lists, start):
+        make_day(root, D1 + timedelta(i), ba=ids)
+
+
+def test_closed_ad_that_returns_keeps_its_history(tmp_path):
+    days(tmp_path, ["a", "b"], ["a"], ["a"], ["a", "b", "c"])  # b closes on day 3, back on day 4
+    proc.run(tmp_path)
+    ads = {r["ad_id"]: r for r in open_ads(tmp_path).to_dicts()}
+    assert ads["b"]["first_seen"] == D1 and ads["b"]["days_seen"] == 2
+    assert ads["b"]["reopened"] == 1 and ads["b"]["missed"] == 0
+    assert ads["a"]["reopened"] == 0 and ads["c"]["reopened"] == 0
+    st = load_state(tmp_path)
+    assert st["new_today"] == 1 and st["reopened_today"] == 1  # only c is new
+
+
+def test_ad_that_closes_and_returns_twice(tmp_path):
+    days(tmp_path, ["a", "b"], ["a"], ["a"], ["a", "b"], ["a"], ["a"], ["a", "b"])
+    proc.run(tmp_path)
+    b = open_ads(tmp_path).filter(pl.col("ad_id") == "b").row(0, named=True)
+    assert b["first_seen"] == D1 and b["days_seen"] == 3 and b["reopened"] == 2
+    assert closed_ads(tmp_path).height == 2  # one row per closing
+
+
+def test_open_and_closed_files_from_before_the_fix_still_work(tmp_path):
+    days(tmp_path, ["a", "b"], ["a"], ["a"])
+    proc.run(tmp_path)
+    for f in (tmp_path / "silver").rglob("ads_*/**/*.parquet"):
+        pl.read_parquet(f).drop("reopened").write_parquet(f)
+    days(tmp_path, ["a", "b"], start=3)
+    proc.run(tmp_path)
+    b = open_ads(tmp_path).filter(pl.col("ad_id") == "b").row(0, named=True)
+    assert b["first_seen"] == D1 and b["reopened"] == 1
+
+
+# --- shape check (pre-mortem L6) ------------------------------------------------------------------
+MANY = [f"ad{i}" for i in range(10)]
+
+
+def test_good_day_passes_the_shape_check(tmp_path, capsys):
+    make_day(tmp_path, D1, ba=MANY, texts=MANY, items=10)
+    make_day(tmp_path, D1 + timedelta(1), ba=MANY[:8], items=8)  # -20 % is normal
+    assert proc.run(tmp_path) == 0
+    assert "CHECK" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "raw_field, message",
+    [
+        ("stellenangebotsTitel", "title is empty in 100%"),
+        ("firma", "company is empty in 100%"),
+        ("stellenlokationen", "city is empty in 100%"),
+        ("_field", "field is empty in 100%"),
+    ],
+)
+def test_empty_required_field_is_reported(tmp_path, capsys, raw_field, message):
+    make_day(tmp_path, D1, ba=MANY, drop=[raw_field])
+    assert proc.run(tmp_path) == 1
+    assert message in capsys.readouterr().out
+    assert open_ads(tmp_path).height == 10  # the day is still processed
+
+
+def test_lost_ad_ids_do_not_close_ads(tmp_path, capsys):
+    make_day(tmp_path, D1, ba=MANY, items=10)
+    for i in (1, 2, 3):  # BA renames its id field: rows arrive, none is usable
+        make_day(tmp_path, D1 + timedelta(i), ba=MANY, items=10, drop=["referenznummer"])
+    assert proc.run(tmp_path) == 1
+    assert "no ads in the list" in capsys.readouterr().out
+    assert open_ads(tmp_path)["missed"].to_list() == [0] * 10
+
+
+def test_big_drop_is_reported_and_not_counted_as_missing(tmp_path, capsys):
+    many = [f"ad{i}" for i in range(400)]
+    make_day(tmp_path, D1, ba=many)
+    make_day(tmp_path, D1 + timedelta(1), ba=many[:200])
+    assert proc.run(tmp_path) == 1
+    assert "over 30 %" in capsys.readouterr().out
+    assert open_ads(tmp_path)["missed"].sum() == 0
+
+
+def test_dates_from_the_api_are_utc_days():
+    assert _date(1766100600) == date(2025, 12, 18)  # 23:30 UTC = already the 19th in Berlin
+    assert _date(1766100600000) == date(2025, 12, 18)  # the same in milliseconds

@@ -26,4 +26,5 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
+# DTZ = no date or time without a time zone (pre-mortem L4: everything is UTC)
+select = ["E", "F", "W", "I", "B", "UP", "DTZ"]

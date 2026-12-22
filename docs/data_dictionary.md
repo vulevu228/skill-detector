@@ -111,8 +111,8 @@ Text table: `source`, `ad_id`, `day`, `text` (raw), `occupation_id` (BA BERUFENE
 
 | File | One row = |
 |---|---|
-| `silver/ads_open/as_of=D.parquet` | one open ad after day D: all list columns (latest values) + `first_seen`, `last_seen` (dates, UTC), `days_seen` (complete days listed), `missed` (complete days missing in a row, 0-1), `dup_group` (hash of company + title; compare only within one file), `dup_rank` (1 = the ad that counts), `dup_count` (ads in the group) |
-| `silver/ads_closed/month=YYYY-MM/D.parquet` | one ad closed when day D was processed; `last_seen` = last day listed, `closed_detected` = D |
+| `silver/ads_open/as_of=D.parquet` | one open ad after day D: all list columns (latest values) + `first_seen`, `last_seen` (dates, UTC), `days_seen` (complete days listed), `missed` (complete days missing in a row, 0-1), `reopened` (times the ad came back after closing), `dup_group` (hash of company + title; compare only within one file), `dup_rank` (1 = the ad that counts), `dup_count` (ads in the group) |
+| `silver/ads_closed/month=YYYY-MM/D.parquet` | one **closing** found when day D was processed; `last_seen` = last day listed, `closed_detected` = D. An ad that came back stays here too: closed now = `ads_closed` minus `ads_open` |
 | `silver/texts/date=D/part.parquet` | one cleaned ad text saved on day D (HTML/Markdown removed) + `text_chars` (characters) |
 | `silver/hsj_ads.parquet` | HamburgStudentJobs history, one row per ad |
 | `silver/_state.json` | last processed day, counts, current open file |

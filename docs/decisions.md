@@ -29,3 +29,5 @@ gets a line here **and** a new `COLLECTOR_VERSION`.
 | 2026-12-18 | Processing cap 800M (was planned 500M) | 500M fired on the first Pi run; after slimming the real peak is 521-565 MB incl. file cache for ~168,600 open ads; Pi had 3,228 MB free and the collector is done before 07:00 |
 | 2026-12-18 | Silver keeps BA `url` empty (always `.../jobsuche/jobdetail/<ad_id>`), repeated text columns as categories, duplicate key as a hash (`dup_group`) | Memory on the Pi; the hash is only compared within one day's file |
 | 2026-12-18 | Open ads in versioned files `silver/ads_open/as_of=D.parquet`, `_state.json` written last | A crash at any point redoes the day from yesterday's file; never applies a day twice |
+| 2026-12-22 | An ad listed again after closing is the same ad: `first_seen` and `days_seen` carry on, `reopened` counts returns; closings older than 90 days are not searched | 84 of 6,581 closed ads came back within 2 days and were counted as new. 90 days keeps memory flat |
+| 2026-12-22 | A failed shape check ends processing with exit code 1 but still stores the day | The health report shows it the same morning; raw files allow a replay with `--rebuild` |

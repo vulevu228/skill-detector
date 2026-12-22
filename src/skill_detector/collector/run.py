@@ -17,7 +17,7 @@ from .. import COLLECTOR_VERSION
 from . import adzuna, arbeitnow, ats, ba
 from . import config as C
 from .http import make_get
-from .store import Day, TextIndex, append_run, last_ok_items
+from .store import Day, TextIndex, append_run, last_ok_items, usual_minutes
 
 SOURCES = {
     "ba": ba.collect,
@@ -26,10 +26,21 @@ SOURCES = {
     "adzuna": adzuna.collect,
 }
 DROP_WARN = 0.5  # fewer than half of the last good run's items -> warn
+SLOW_WARN = 2.0  # more than twice the usual minutes (median of 7 runs) -> warn ...
+SLOW_MIN_EXTRA = 2.0  # ... but only if at least 2 minutes longer (small sources jump around)
 
 
 def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def today_utc() -> date:
+    return datetime.now(UTC).date()
+
+
+def _warn(stats: dict, note: str) -> None:
+    stats["status"] = "warn"
+    stats["note"] = f"{stats.get('note', '')}; {note}".strip("; ")
 
 
 def run(
@@ -72,10 +83,20 @@ def run(
         # shape check: a sudden drop usually means a broken search, not a real market change
         before = last_ok_items(root, name)
         if stats["status"] == "ok" and before and stats["items"] < before * DROP_WARN:
-            stats["status"] = "warn"
-            stats["note"] = (
-                stats.get("note", "") + f"; items {stats['items']} < half of last run ({before})"
-            ).strip("; ")
+            _warn(stats, f"items {stats['items']} < half of last run ({before})")
+        # getting slower comes before breaking (pre-mortem L3)
+        finished = _now()
+        took = (
+            datetime.fromisoformat(finished) - datetime.fromisoformat(started)
+        ).total_seconds() / 60
+        usual = usual_minutes(root, name)
+        if (
+            stats["status"] in ("ok", "warn")
+            and usual is not None
+            and took > usual * SLOW_WARN
+            and took - usual > SLOW_MIN_EXTRA
+        ):
+            _warn(stats, f"slow: {took:.0f} min, usually {usual:.0f} min")
         if stats["status"] == "error":
             failed = True
         elif new_index is not None:
@@ -87,7 +108,7 @@ def run(
                 "day": day.isoformat(),
                 "source": name,
                 "started_utc": started,
-                "finished_utc": _now(),
+                "finished_utc": finished,
                 "collector_version": COLLECTOR_VERSION,
                 **{k: v for k, v in stats.items() if k != "leaves"},
             },
@@ -114,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--day",
         type=date.fromisoformat,
-        default=datetime.now(UTC).date(),
+        default=today_utc(),
         help="UTC day folder to write (default: today in UTC)",
     )
     ap.add_argument("--only", help="comma list of sources (test runs; day not marked complete)")

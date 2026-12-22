@@ -14,8 +14,9 @@ import gzip
 import json
 import os
 import shutil
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
+from statistics import median
 
 
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
@@ -121,6 +122,20 @@ def append_run(root: Path, row: dict) -> None:
         if new:
             w.writeheader()
         w.writerow(row)
+
+
+def usual_minutes(root: Path, source: str, runs: int = 7) -> float | None:
+    """Median minutes of this source's last 7 ok/warn runs; None with fewer than 3 runs."""
+    path = root / "runs.csv"
+    if not path.exists():
+        return None
+    took = []
+    with path.open(newline="", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if r["source"] == source and r["status"] in ("ok", "warn") and r["finished_utc"]:
+                start, end = (datetime.fromisoformat(r[k]) for k in ("started_utc", "finished_utc"))
+                took.append((end - start).total_seconds() / 60)
+    return median(took[-runs:]) if len(took) >= 3 else None
 
 
 def last_ok_items(root: Path, source: str) -> int | None:

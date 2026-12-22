@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import gzip
 import json
-from datetime import date
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 
@@ -15,6 +15,7 @@ from skill_detector.collector.store import Day, GzJsonl, TextIndex, append_run, 
 
 DAY = date(2026, 12, 18)
 no_sleep = lambda s: None  # noqa: E731
+BERLIN = timezone(timedelta(hours=1))
 
 
 def read_gz(path):
@@ -222,3 +223,57 @@ def test_partial_run_does_not_save_text_index(tmp_path, monkeypatch):
     fake_sources(monkeypatch, {"ba": "ok"})
     run.run(tmp_path, DAY, only=["ba"], get=object(), sleep=no_sleep)
     assert TextIndex(tmp_path, "ba").load() == set()
+
+
+# --- slower runs (pre-mortem L3) and UTC days (L4) ------------------------------------------------
+def at(monkeypatch, *times):
+    """Let the collector's clock show these UTC times one after the other (last one repeats)."""
+    left = [datetime.fromisoformat(t).replace(tzinfo=UTC) for t in times]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            t = left.pop(0) if len(left) > 1 else left[0]
+            return t.astimezone(tz) if tz else t.astimezone(BERLIN).replace(tzinfo=None)
+
+    monkeypatch.setattr(run, "datetime", Clock)
+
+
+def past_runs(root, minutes, n=5):
+    for i in range(n):
+        append_run(
+            root,
+            {
+                "source": "ba",
+                "status": "ok",
+                "items": 1,
+                "started_utc": f"2026-12-1{i}T05:00:00Z",
+                "finished_utc": f"2026-12-1{i}T05:{minutes:02d}:00Z",
+            },
+        )
+
+
+@pytest.mark.parametrize(
+    "usual, took, runs_before, status",
+    [
+        (10, 25, 5, "warn"),  # 2.5 times the usual minutes
+        (10, 18, 5, "ok"),  # slower, but not double
+        (1, 2.5, 5, "ok"),  # more than double, but only 1.5 minutes longer
+        (10, 25, 2, "ok"),  # too few runs to know what is usual
+    ],
+)
+def test_slow_run_is_a_warning(tmp_path, monkeypatch, usual, took, runs_before, status):
+    past_runs(tmp_path, usual, runs_before)
+    fake_sources(monkeypatch, {"ba": "ok"})
+    end = datetime(2026, 12, 18, 5, 0) + timedelta(minutes=took)  # noqa: DTZ001
+    at(monkeypatch, "2026-12-18T05:00:00", "2026-12-18T05:00:00", end.isoformat())
+    run.run(tmp_path, DAY, get=object(), sleep=no_sleep)
+    rows = list(csv.DictReader((tmp_path / "runs.csv").open(encoding="utf-8")))
+    assert rows[-1]["status"] == status
+    assert ("slow" in rows[-1]["note"]) == (status == "warn")
+
+
+def test_day_folder_is_the_utc_day_not_the_berlin_day(monkeypatch):
+    at(monkeypatch, "2026-12-18T23:30:00")  # 00:30 on the 19th in Berlin
+    assert run.today_utc() == date(2026, 12, 18)
+    assert run._now() == "2026-12-18T23:30:00Z"

@@ -9,7 +9,7 @@ Bundesagentur für Arbeit (BA), finds the skills each ad asks for, and shows how
 skill, per city and per week. The big question behind it: *how fast do AI skills spread into
 normal office jobs?*
 
-> Status: **skeleton** - no collector yet. Progress is tracked as milestones below.
+> Status: **collecting daily since 2026-12-18**; the skill finder is being built. Progress is tracked as milestones below.
 > This repository holds **code and docs only - never job-ad data** (see [Data & privacy](#data--privacy)).
 
 ---
@@ -43,9 +43,9 @@ and only reads saved ad texts, so missed days are caught up later.
 | # | What | Status |
 |---|---|---|
 | M0 | Live test of the API: volumes, fields, limits | ✅ 2026-12-18 |
-| M1 | Daily collector on the Pi 5 | ⏳ next |
-| M2 | Bronze/silver: duplicates removed, `first_seen` / `last_seen` per ad | — |
-| M3 | Skill finder v1 (word list) + gold tables | — |
+| M1 | Daily collector on the Pi 5 | ✅ 2026-12-22 |
+| M2 | Bronze/silver: duplicates removed, `first_seen` / `last_seen` per ad | ✅ 2026-12-22 |
+| M3 | Skill finder v1 (word list) + gold tables | ⏳ in progress |
 | M4 | Skill finder v2 (local LLM) + measured comparison on hand-labelled ads | — |
 | M5 | Salaries (BA Entgeltatlas) + dashboard | — |
 | M6 | Publish results | — |

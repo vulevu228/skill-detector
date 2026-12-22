@@ -3,6 +3,8 @@
 python -m skill_detector.process [--root PATH] [--rebuild]
 Days are applied oldest first; a day without _COMPLETE is never touched (the collector may
 still be writing it). --rebuild deletes bronze + silver and replays every complete day.
+Exit code 1 if the shape check (checks.py) found a problem: the day is still processed, but
+systemd shows the unit as failed and the 09:00 health report picks it up.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ import polars as pl
 from ..bronze.build import build_day
 from ..collector import config as C
 from ..silver.build import load_state, update_day
+from .checks import check_day
 
 
 def complete_days(root: Path) -> list[date]:
@@ -30,12 +33,12 @@ def complete_days(root: Path) -> list[date]:
     return days
 
 
-def ok_sources(root: Path, day: date) -> set[str]:
+def ok_sources(root: Path, day: date) -> dict[str, dict]:
     """Sources whose run that day was ok/warn: only their missing ads count as 'missed'."""
     m = json.loads(
         (root / "landing" / f"date={day.isoformat()}" / "manifest.json").read_text(encoding="utf-8")
     )
-    return {n for n, st in m["sources"].items() if st.get("status") in ("ok", "warn")}
+    return {n: st for n, st in m["sources"].items() if st.get("status") in ("ok", "warn")}
 
 
 def import_hsj(root: Path) -> None:
@@ -59,19 +62,27 @@ def run(root: Path, rebuild: bool = False) -> int:
     todo = [d for d in complete_days(root) if last is None or d > last]
     if not todo:
         print(f"nothing to do (silver is at {last})", flush=True)
+    problems = 0
     for day in todo:
         t = time.time()
         counts = build_day(root, day)
-        res = update_day(root, day, ok_sources(root, day))
+        sources = ok_sources(root, day)
+        found, distrust = check_day(root, day, sources, last)
+        for p in found:
+            print(f"{day}: CHECK {p}", flush=True)
+        problems += len(found)
+        res = update_day(root, day, set(sources) - distrust)
+        last = day
         print(
             f"{day}: bronze list={counts['list']:,} text={counts['text']:,} | silver "
             f"open={res['open_ads']:,} new={res['new_today']:,} "
-            f"closed={res['closed_today']:,} texts={res['texts_today']:,} "
+            f"back={res['reopened_today']:,} closed={res['closed_today']:,} "
+            f"texts={res['texts_today']:,} "
             f"({time.time() - t:.0f} s)",
             flush=True,
         )
     import_hsj(root)
-    return 0
+    return 1 if problems else 0
 
 
 def main(argv: list[str] | None = None) -> int:
