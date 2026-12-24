@@ -39,3 +39,18 @@ MUST_NOT React | We react quickly to customer needs
 MUST SQL | Kenntnisse in PostgreSQL oder MySQL
 MUST_NOT Java | Frontend with Java Script and CSS
 MUST_NOT English | (English version below)
+
+# Added 2026-12-24 with word list v2
+MUST MCP | Anbindung interner Tools über MCP-Server
+MUST MCP | Erfahrung mit dem Model Context Protocol
+MUST_NOT MCP | Zertifizierung als Microsoft Certified Professional (MCP)
+MUST RAG | Kenntnisse in LLMs, RAG und Prompt Engineering
+MUST RAG | Retrieval-Augmented Generation in production
+MUST_NOT RAG | Die RAG Aktiengesellschaft (RAG) ist ein Unternehmen mit Sitz in Essen
+MUST_NOT RAG | Sourcing from wholesalers and rag houses across multiple countries
+MUST AI agents | Entwicklung von KI-Agenten für interne Prozesse
+MUST AI agents | You build agentic workflows with Python
+MUST_NOT AI agents | Our agentic marketing platform WPP Open
+MUST_NOT AI agents | Agent (m/w/d) im Kundenservice
+MUST Knowledge graph | Aufbau von Wissensgraphen mit Neo4j
+MUST_NOT Knowledge graph | Darstellung der Daten als Graph in Excel

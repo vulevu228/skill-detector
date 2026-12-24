@@ -1,4 +1,4 @@
-"""Word list v1: one mapping table, spelling -> skill name (pre-mortem R3.1, R3.2).
+"""Word list v2: one mapping table, spelling -> skill name (pre-mortem R3.1, R3.2).
 
 Every pattern runs on the LOWER-CASED ad text; `exact` patterns run on the original text (for
 names like R and Go that are normal words or letters in lower case). `ignore` phrases are cut
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-WORDLIST_VERSION = 1
+WORDLIST_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -21,9 +21,11 @@ class Skill:
     pattern: str = ""
     exact: str = ""
     ignore: str = ""
+    since: int = 1  # word-list version that added it (the M4 label sheet has only the v1 skills)
 
 
 _STATS = r"(?:Python|SAS|SPSS|Stata|SQL|MATLAB|Matlab|Julia)"
+_AI_WORD = r"(?:\bllms?\b|\bai\b|\bki\b|\bgenai\b|\bmcp\b|agent|prompt|embedding|chatbot|langchain|vektor|vector)"
 _END = r"(?:[,;.)/]|\s+[^&+\s]|\s*$)"  # what may follow a one-letter name: "R&D" must not match
 
 SKILLS = [
@@ -41,6 +43,33 @@ SKILLS = [
     Skill("Prompting", "AI", r"\bprompt(?:s|ing|-?engineering| engineering)\b"),
     Skill(
         "Machine learning", "AI", r"machine[- ]learning|maschinelle[ns]? lernen|deep[- ]learning"
+    ),
+    Skill(
+        "AI agents",
+        "AI",
+        r"\bai[- ]agents?\b|\bki[- ]?agent(?:en)?\b|\bagentic\b|\bmulti[- ]agent|\bagentenbasiert",
+        ignore=r"agentic marketing platform",  # one employer's slogan, in over 200 ads
+        since=2,
+    ),
+    Skill(
+        "MCP",
+        "AI",
+        r"\bmcps?\b|model context protocol",
+        ignore=r"microsoft certified professionals?(?:\s*\(mcps?\))?",
+        since=2,
+    ),
+    Skill(  # "RAG" is also a German company: the short form needs an AI word close by
+        "RAG",
+        "AI",
+        rf"retrieval[- ]augmented|\brag\b[\s\S]{{0,120}}{_AI_WORD}|{_AI_WORD}[\s\S]{{0,120}}\brag\b",
+        ignore=r"\brag[- ]?(?:aktiengesellschaft|stiftung|ag\b)",
+        since=2,
+    ),
+    Skill(
+        "Knowledge graph",
+        "AI",
+        r"\bknowledge[- ]graphs?\b|\bwissensgraph|\bgraph(?:en)?[- ]?(?:datenbank|databases?\b|db\b)|\bneo4j\b",
+        since=2,
     ),
     # data
     Skill("SQL", "Data", r"\b(?:t-|pl/|my|postgre)?sql\b"),

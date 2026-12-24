@@ -4,6 +4,10 @@ One entry per milestone. Newest first.
 
 ## [Unreleased]
 
+### 2026-12-24 - Word list v2
+- New skills: AI agents, MCP, RAG, Knowledge graph (83 in total). All saved ad texts are searched
+  again on the next run. The M4 label sheet stays on the 79 skills of v1.
+
 ### 2026-12-22 - M4 labelling sheet (labels still to do)
 - `python -m skill_detector.labels`: draws 100 random ads and builds an Excel workbook (kept
   outside the repo); rules in `docs/labelling_rules.md`.

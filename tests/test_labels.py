@@ -29,8 +29,8 @@ def ads(n):
 
 def test_every_skill_has_its_own_cell():
     cells = labels.skill_cells()
-    assert set(cells) == {s.name for s in SKILLS}
-    assert len(set(cells.values())) == len(SKILLS)
+    assert set(cells) == {s.name for s in SKILLS if s.since == 1}
+    assert len(set(cells.values())) == len(cells)
 
 
 def test_marks_come_back_and_unfinished_ads_are_left_out(tmp_path):
@@ -78,3 +78,10 @@ def test_sample_has_the_same_mix_in_every_ten(tmp_path):
     for block in (got[:10], got[10:]):
         assert Counter(a["stratum"] for a in block) == labels.PER_TEN
     assert not {a["ad_id"] for a in got} & {o["referenznummer"] for o in OLD}
+
+
+def test_new_word_list_skills_do_not_move_the_mark_cells():
+    """The sheet was built with word list v1: 79 skills, marks found by position."""
+    cells = labels.skill_cells()
+    assert len(cells) == 79
+    assert "MCP" not in cells

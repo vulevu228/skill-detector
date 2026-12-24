@@ -82,6 +82,7 @@ def draw_sample(root: Path, n: int = 100) -> list[dict]:
 
 # --- workbook ---
 FIRST_ROW = 5
+SHEET_SKILLS = [s for s in SKILLS if s.since == 1]  # fixed: a new skill would move the mark cells
 SKILL_COLS = (3, 5, 7)  # skill names in C, E, G; the marks go in D, F, H
 COLUMNS = (
     ("AI", "Office", "Business software", "Languages", "Other"),
@@ -119,7 +120,7 @@ def _layout() -> list[list[tuple[str, bool]]]:
     for groups in COLUMNS:
         cols.append([])
         for g in groups:
-            cols[-1] += [(g, True)] + [(s.name, False) for s in SKILLS if s.group == g]
+            cols[-1] += [(g, True)] + [(s.name, False) for s in SHEET_SKILLS if s.group == g]
     return cols
 
 
